@@ -183,10 +183,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .abas .mais{flex:0 0 auto;max-width:none;color:var(--acc);margin-top:-18px}
 .abas .mais .bola{width:56px;height:56px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center;box-shadow:0 4px 12px var(--shadow)}
 .abas .mais svg{width:26px;height:26px;stroke-width:2.2}
-.badge{position:absolute;top:0;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--neg);color:#fff;font-size:.8125rem;line-height:20px;font-weight:700}
+.badge{position:absolute;top:0;left:calc(50% + 6px);min-width:20px;min-height:20px;padding:0 6px;border-radius:10px;background:var(--neg);color:#fff;font-size:.8125rem;line-height:20px;font-weight:700}
 
 /* toast */
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + var(--base));z-index:30;display:flex;align-items:center;gap:10px;
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + var(--base));z-index:50;display:flex;align-items:center;gap:10px;
   width:max-content;max-width:calc(100% - 32px);padding:6px 6px 6px 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);box-shadow:0 8px 24px var(--shadow);font-weight:600;font-size:.95rem}
 .toast .link{color:var(--bg);min-height:44px;padding:0 12px}
 
@@ -212,7 +212,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .seg button{flex:1;min-height:44px;border-radius:11px;font-weight:600;font-size:.95rem;color:var(--ink2)}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px var(--shadow)}
 .campo{display:flex;flex-direction:column;gap:6px;font-size:.9375rem;font-weight:500;color:var(--ink2)}
-.campo input,.campo select{height:48px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:0 14px;font:inherit;font-size:1rem;color:var(--ink);font-weight:400;width:100%}
+.campo input,.campo select{min-height:48px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:8px 14px;font:inherit;font-size:max(16px,1rem);color:var(--ink);font-weight:400;width:100%}
 .campo input:focus,.campo select:focus{outline:0;box-shadow:inset 0 0 0 2px var(--acc)}
 .campo input[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--neg)}
 .campo-erro{color:var(--neg);font-weight:600;font-size:.9375rem}
@@ -221,7 +221,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .campo .com-pre input{padding-left:44px}
 .campo-dinheiro{position:relative;display:block}
 .campo-dinheiro .pre{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:1.3rem;font-weight:700;color:var(--muted)}
-.campo-dinheiro input{width:100%;height:68px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:0 16px 0 56px;font:inherit;font-family:var(--f-voz);font-size:2.2rem;font-weight:400;color:var(--ink)}
+.campo-dinheiro input{width:100%;min-height:68px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 16px 6px 56px;font:inherit;font-family:var(--f-voz);font-size:2.2rem;font-weight:400;color:var(--ink)}
 .campo-dinheiro input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--acc)}
 .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .cats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:6px 2px;border-radius:var(--r-in);background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);font-size:.875rem;font-weight:650;color:var(--ink2);overflow-wrap:anywhere}
@@ -479,7 +479,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div id="folhas"></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastAcao" class="link" hidden></button></div>
 
-<script>window.PAINEL_VERSAO = "ffc0ab9e";</script>
+<script>window.PAINEL_VERSAO = "0b0ae152";</script>
 <script>/* Painel Casa: motor (regras de datas, ciclo e dinheiro). Sem DOM.
    Datas são sempre strings "AAAA-MM-DD". */
 (function (root, M) { if (typeof module === "object" && module.exports) module.exports = M; else root.Motor = M; })(this, (function () {
@@ -757,7 +757,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   function marcarPaga(estado, contaId, hoje, op){
     var ini = estado.ciclo.inicio;
     if (op && op.pendente){
-      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && !x.paga; })[0];
+      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && !x.paga && (!op.venc || x.venc === op.venc); })[0];
       if (p) p.paga = ini; return;
     }
     var c = estado.contas.filter(function(x){ return x.id === contaId; })[0]; if (!c) return;
@@ -771,7 +771,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   }
   function desmarcar(estado, contaId, op){
     if (op && op.pendente){
-      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && x.paga; }).pop();
+      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && x.paga && (!op.venc || x.venc === op.venc); }).pop();
       if (p) p.paga = null; return;
     }
     var ini = estado.ciclo.inicio, ciclo = cicloDoEstado(estado), venc = op && op.venc;
@@ -1026,7 +1026,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   var TITULOS = { inicio: "Início", contas: "Contas", ajustes: "Ajustes", historico: "Gastos do ciclo" };
   var volta = "inicio";
   function ir(p){
-    if ((p === "historico" || p === "ajustes") && (pagina === "inicio" || pagina === "contas")) volta = pagina;
+    if ((p === "historico" || p === "ajustes") && p !== pagina && pagina !== "ajustes") volta = pagina;
     pagina = p;
     var secundaria = p === "historico" || p === "ajustes";
     mostrar("btnVoltar", secundaria); mostrar("btnAjustes", p !== "ajustes");
@@ -1199,7 +1199,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 
   /* ---------- ações comuns ---------- */
   function pagar(id, pendente, venc){
-    var op = pendente ? { pendente: true } : { venc: venc };
+    var op = pendente ? { pendente: true, venc: venc } : { venc: venc };
     M.marcarPaga(S, id, hojeISO(), op); salvar(); render();
     toast("Marcada como paga", { rotulo: "Desfazer", fn: function(){ M.desmarcar(S, id, op); salvar(); render(); } });
   }
@@ -1236,7 +1236,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     $("folhaAcao").addEventListener("click", function(ev){ if (ev.target === $("folhaAcao")) fecharAcao(); });
     $("mPagar").addEventListener("click", function(){
       var paga = $("mPagar").getAttribute("data-paga") === "1", id = A.id, pend = A.pendente, venc = A.venc; fecharAcao();
-      if (paga){ M.desmarcar(S, id, pend ? { pendente: true } : { venc: venc }); salvar(); render(); toast("Pagamento desmarcado"); }
+      if (paga){ M.desmarcar(S, id, pend ? { pendente: true, venc: venc } : { venc: venc }); salvar(); render(); toast("Pagamento desmarcado"); }
       else pagar(id, pend, venc);
     });
     $("mEditar").addEventListener("click", function(){
@@ -1247,7 +1247,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       function feito(txt, fn){ var antes = M.clone(S); fn(); salvar(); render(); comDesfazer(txt, antes); }
       if (pend){
         perguntar({ titulo: "Tirar " + nome + " do ciclo?", texto: "Ela veio do ciclo anterior sem ser paga. Se já resolveu de outro jeito, pode tirar daqui.",
-          opcoes: [{ rotulo: "Tirar do ciclo", cls: "perigo", id: "pTirar", fn: function(){ feito(nome + " saiu do ciclo", function(){ S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga); }); }); } }] });
+          opcoes: [{ rotulo: "Tirar do ciclo", cls: "perigo", id: "pTirar", fn: function(){ feito(nome + " saiu do ciclo", function(){ S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga && p.venc === venc); }); }); } }] });
         return;
       }
       perguntar({ titulo: "O que fazer com " + nome + "?", texto: paga ? "Apagar tira a conta de todos os meses. O que você já pagou continua descontado." : "Se a conta só não veio agora, ela some deste ciclo e volta no próximo. Apagar de vez tira de todos os meses.",
@@ -1303,9 +1303,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     abrirFolha("folhaLancar", "lValor");
   }
   function fecharLancar(){ fecharFolha("folhaLancar"); }
+  /* com o salário adiado, "hoje" já passou do fim do ciclo na tela: o que é lançado fica no último dia dele */
+  function hojeNoCiclo(){
+    var h = hojeISO(); if (!S.ciclo || !S.pagamentos.length) return h;
+    var fim = M.cicloEm(S.pagamentos, S.ciclo.inicio).fim;
+    return h > fim ? fim : h;
+  }
   function dataDoLanc(){
-    var h = hojeISO();
-    return L.quando === "ontem" ? M.somaDias(h, -1) : L.quando === "outro" ? ($("lData").value || "") : h;
+    var h = hojeISO(), d = L.quando === "ontem" ? M.somaDias(h, -1) : L.quando === "outro" ? ($("lData").value || "") : h, hc = hojeNoCiclo();
+    return d && d > hc && d <= h ? hc : d;
   }
   function atualizarLancar(){
     pressionar("[data-tipo]", "data-tipo", L.tipo); pressionar("[data-cat]", "data-cat", L.cat); pressionar("[data-quando]", "data-quando", L.quando);
@@ -1313,12 +1319,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     $("lDataW").firstChild.textContent = L.tipo === "gasto" ? "Dia do gasto" : "Dia em que recebeu";
     var h = hojeISO(), v = M.lerValor($("lValor").value), d = dataDoLanc(), dataOk = /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= h, ok = v > 0 && dataOk;
     $("lOk").disabled = !ok; $("lOk").textContent = L.editando ? "Salvar" : L.tipo === "gasto" ? "Lançar gasto" : "Lançar extra";
-    if (!dataOk){ $("lPrevia").textContent = d > h ? "Escolha um dia até hoje." : ""; return; }
+    if (!dataOk){ $("lPrevia").textContent = !d ? "Escolha o dia." : d > h ? "Escolha um dia até hoje." : ""; return; }
     if (!(v > 0)){ $("lPrevia").textContent = ""; return; }
     var R = M.resumo(S, h);
-    if (d < R.ciclo.inicio){ $("lPrevia").textContent = "Esse dia é do ciclo passado, então não muda o livre de agora."; return; }
     var antes = R.livre, velho = 0;
     if (L.editando){ S.lanc.forEach(function(l){ if (l.id === L.editando && l.data >= R.ciclo.inicio) velho = l.tipo === "gasto" ? -l.valor : l.valor; }); }
+    if (d < R.ciclo.inicio){
+      $("lPrevia").textContent = velho ? "Esse dia é do ciclo passado: sai deste ciclo e o livre passa para " + brl(antes - velho, true) + "." : "Esse dia é do ciclo passado, então não muda o livre de agora.";
+      return;
+    }
     var depois = antes - velho + (L.tipo === "gasto" ? -v : v);
     $("lPrevia").textContent = (depois < 0 ? "Passa do que você tem em " + brl(-depois, true) : "Livre passa para " + brl(depois, true));
   }
@@ -1551,7 +1560,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     if (pular){ var pb = el("button", "link", pular); pb.type = "button"; pb.id = "aPular"; pe.appendChild(pb); }
     pe.hidden = n === 1; box.appendChild(pe);
     function proxima(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(n + 1); }
-    volta.onclick = function(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(Math.max(1, n - 1)); };
+    volta.onclick = function(){
+      if (!deVolta) return irTela(Math.max(1, n - 1));
+      if (!telaValida(n, r)){ mostrarFalta(true); return; }
+      r.voltar8 = false; irTela(8);
+    };
     if (pular) pb.onclick = function(){
       if (n === 3){ r.semCartao = true; } if (n === 4){ r.semParcela = true; } if (n === 6){ r.guardar = ""; }
       proxima();
@@ -1721,7 +1734,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       var li = el("li"), esq = el("span");
       esq.appendChild(el("span", "nome", l[1])); esq.appendChild(el("span", "sublinha", l[2]));
       var b = el("button", "link", "Mudar"); b.type = "button"; b.id = "aMudar-" + l[0]; b.setAttribute("aria-label", "Mudar " + l[1].toLowerCase());
-      b.onclick = function(){ r.voltar8 = true; if (l[0] === 3) r.semCartao = false; if (l[0] === 4) r.semParcela = false; irTela(l[0]); };
+      b.onclick = function(){
+        r.voltar8 = true; if (l[0] === 3) r.semCartao = false; if (l[0] === 4) r.semParcela = false;
+        /* as marcadas como pagas são guardadas pela posição: mudar a lista desalinharia */
+        if (l[0] <= 4) r.jaPagas = [];
+        irTela(l[0]);
+      };
       li.appendChild(esq); li.appendChild(b); ul.appendChild(li);
     });
     rc.appendChild(ul); c.appendChild(rc);
@@ -1772,7 +1790,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       var gc = el("section", "cartao guardado"); gc.id = "vGuardado";
       gc.appendChild(el("p", "rotulo", rs.length > 1 ? "Você guardou nestes " + rs.length + " ciclos" : "Você guardou neste ciclo"));
       gc.appendChild(el("p", "valor-grande medio", brl(guardado)));
-      gc.appendChild(el("p", "nota", "Separado antes de tudo, como você combinou. Continue assim."));
+      var fechouBem = rs[rs.length - 1].sobra >= 0;
+      gc.appendChild(el("p", "nota", fechouBem ? "Separado antes de tudo, como você combinou. Continue assim." : "Separado antes de tudo. Este ciclo apertou: se precisar, dá para guardar menos em Ajustes."));
       res.appendChild(gc);
     }
     function bloco(titulo, sobra, gasto, extras, cat, varios){
@@ -1952,7 +1971,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       rotulo: "Saldo real hoje", id: "saldoReal", idBotao: "saldoAjustar", botao: "Ajustar saldo",
       ok: function(v){
         if (!M.temNumero(v)) return "Digite o saldo em números. Pode ser 0.";
-        var d = M.ajustarSaldo(S, v, hojeISO()); salvar(); render();
+        var d = M.ajustarSaldo(S, v, hojeNoCiclo()); salvar(); render();
         toast(d === 0 ? "O saldo já batia" : "Saldo ajustado: " + (d < 0 ? "−" : "+") + brl(Math.abs(d), true));
       } });
     else if (t.id === "guardarMudar") pedirValor({ titulo: "Guardar por mês", texto: "Esse valor sai do salário antes de tudo. Ponha 0 para não guardar.",

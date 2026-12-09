@@ -275,7 +275,7 @@
   function marcarPaga(estado, contaId, hoje, op){
     var ini = estado.ciclo.inicio;
     if (op && op.pendente){
-      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && !x.paga; })[0];
+      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && !x.paga && (!op.venc || x.venc === op.venc); })[0];
       if (p) p.paga = ini; return;
     }
     var c = estado.contas.filter(function(x){ return x.id === contaId; })[0]; if (!c) return;
@@ -289,7 +289,7 @@
   }
   function desmarcar(estado, contaId, op){
     if (op && op.pendente){
-      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && x.paga; }).pop();
+      var p = (estado.pendentes || []).filter(function(x){ return x.contaId === contaId && x.paga && (!op.venc || x.venc === op.venc); }).pop();
       if (p) p.paga = null; return;
     }
     var ini = estado.ciclo.inicio, ciclo = cicloDoEstado(estado), venc = op && op.venc;

@@ -141,7 +141,7 @@
   var TITULOS = { inicio: "Início", contas: "Contas", ajustes: "Ajustes", historico: "Gastos do ciclo" };
   var volta = "inicio";
   function ir(p){
-    if ((p === "historico" || p === "ajustes") && (pagina === "inicio" || pagina === "contas")) volta = pagina;
+    if ((p === "historico" || p === "ajustes") && p !== pagina && pagina !== "ajustes") volta = pagina;
     pagina = p;
     var secundaria = p === "historico" || p === "ajustes";
     mostrar("btnVoltar", secundaria); mostrar("btnAjustes", p !== "ajustes");
@@ -314,7 +314,7 @@
 
   /* ---------- ações comuns ---------- */
   function pagar(id, pendente, venc){
-    var op = pendente ? { pendente: true } : { venc: venc };
+    var op = pendente ? { pendente: true, venc: venc } : { venc: venc };
     M.marcarPaga(S, id, hojeISO(), op); salvar(); render();
     toast("Marcada como paga", { rotulo: "Desfazer", fn: function(){ M.desmarcar(S, id, op); salvar(); render(); } });
   }
@@ -351,7 +351,7 @@
     $("folhaAcao").addEventListener("click", function(ev){ if (ev.target === $("folhaAcao")) fecharAcao(); });
     $("mPagar").addEventListener("click", function(){
       var paga = $("mPagar").getAttribute("data-paga") === "1", id = A.id, pend = A.pendente, venc = A.venc; fecharAcao();
-      if (paga){ M.desmarcar(S, id, pend ? { pendente: true } : { venc: venc }); salvar(); render(); toast("Pagamento desmarcado"); }
+      if (paga){ M.desmarcar(S, id, pend ? { pendente: true, venc: venc } : { venc: venc }); salvar(); render(); toast("Pagamento desmarcado"); }
       else pagar(id, pend, venc);
     });
     $("mEditar").addEventListener("click", function(){
@@ -362,7 +362,7 @@
       function feito(txt, fn){ var antes = M.clone(S); fn(); salvar(); render(); comDesfazer(txt, antes); }
       if (pend){
         perguntar({ titulo: "Tirar " + nome + " do ciclo?", texto: "Ela veio do ciclo anterior sem ser paga. Se já resolveu de outro jeito, pode tirar daqui.",
-          opcoes: [{ rotulo: "Tirar do ciclo", cls: "perigo", id: "pTirar", fn: function(){ feito(nome + " saiu do ciclo", function(){ S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga); }); }); } }] });
+          opcoes: [{ rotulo: "Tirar do ciclo", cls: "perigo", id: "pTirar", fn: function(){ feito(nome + " saiu do ciclo", function(){ S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga && p.venc === venc); }); }); } }] });
         return;
       }
       perguntar({ titulo: "O que fazer com " + nome + "?", texto: paga ? "Apagar tira a conta de todos os meses. O que você já pagou continua descontado." : "Se a conta só não veio agora, ela some deste ciclo e volta no próximo. Apagar de vez tira de todos os meses.",
@@ -418,9 +418,15 @@
     abrirFolha("folhaLancar", "lValor");
   }
   function fecharLancar(){ fecharFolha("folhaLancar"); }
+  /* com o salário adiado, "hoje" já passou do fim do ciclo na tela: o que é lançado fica no último dia dele */
+  function hojeNoCiclo(){
+    var h = hojeISO(); if (!S.ciclo || !S.pagamentos.length) return h;
+    var fim = M.cicloEm(S.pagamentos, S.ciclo.inicio).fim;
+    return h > fim ? fim : h;
+  }
   function dataDoLanc(){
-    var h = hojeISO();
-    return L.quando === "ontem" ? M.somaDias(h, -1) : L.quando === "outro" ? ($("lData").value || "") : h;
+    var h = hojeISO(), d = L.quando === "ontem" ? M.somaDias(h, -1) : L.quando === "outro" ? ($("lData").value || "") : h, hc = hojeNoCiclo();
+    return d && d > hc && d <= h ? hc : d;
   }
   function atualizarLancar(){
     pressionar("[data-tipo]", "data-tipo", L.tipo); pressionar("[data-cat]", "data-cat", L.cat); pressionar("[data-quando]", "data-quando", L.quando);
@@ -428,12 +434,15 @@
     $("lDataW").firstChild.textContent = L.tipo === "gasto" ? "Dia do gasto" : "Dia em que recebeu";
     var h = hojeISO(), v = M.lerValor($("lValor").value), d = dataDoLanc(), dataOk = /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= h, ok = v > 0 && dataOk;
     $("lOk").disabled = !ok; $("lOk").textContent = L.editando ? "Salvar" : L.tipo === "gasto" ? "Lançar gasto" : "Lançar extra";
-    if (!dataOk){ $("lPrevia").textContent = d > h ? "Escolha um dia até hoje." : ""; return; }
+    if (!dataOk){ $("lPrevia").textContent = !d ? "Escolha o dia." : d > h ? "Escolha um dia até hoje." : ""; return; }
     if (!(v > 0)){ $("lPrevia").textContent = ""; return; }
     var R = M.resumo(S, h);
-    if (d < R.ciclo.inicio){ $("lPrevia").textContent = "Esse dia é do ciclo passado, então não muda o livre de agora."; return; }
     var antes = R.livre, velho = 0;
     if (L.editando){ S.lanc.forEach(function(l){ if (l.id === L.editando && l.data >= R.ciclo.inicio) velho = l.tipo === "gasto" ? -l.valor : l.valor; }); }
+    if (d < R.ciclo.inicio){
+      $("lPrevia").textContent = velho ? "Esse dia é do ciclo passado: sai deste ciclo e o livre passa para " + brl(antes - velho, true) + "." : "Esse dia é do ciclo passado, então não muda o livre de agora.";
+      return;
+    }
     var depois = antes - velho + (L.tipo === "gasto" ? -v : v);
     $("lPrevia").textContent = (depois < 0 ? "Passa do que você tem em " + brl(-depois, true) : "Livre passa para " + brl(depois, true));
   }
@@ -666,7 +675,11 @@
     if (pular){ var pb = el("button", "link", pular); pb.type = "button"; pb.id = "aPular"; pe.appendChild(pb); }
     pe.hidden = n === 1; box.appendChild(pe);
     function proxima(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(n + 1); }
-    volta.onclick = function(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(Math.max(1, n - 1)); };
+    volta.onclick = function(){
+      if (!deVolta) return irTela(Math.max(1, n - 1));
+      if (!telaValida(n, r)){ mostrarFalta(true); return; }
+      r.voltar8 = false; irTela(8);
+    };
     if (pular) pb.onclick = function(){
       if (n === 3){ r.semCartao = true; } if (n === 4){ r.semParcela = true; } if (n === 6){ r.guardar = ""; }
       proxima();
@@ -836,7 +849,12 @@
       var li = el("li"), esq = el("span");
       esq.appendChild(el("span", "nome", l[1])); esq.appendChild(el("span", "sublinha", l[2]));
       var b = el("button", "link", "Mudar"); b.type = "button"; b.id = "aMudar-" + l[0]; b.setAttribute("aria-label", "Mudar " + l[1].toLowerCase());
-      b.onclick = function(){ r.voltar8 = true; if (l[0] === 3) r.semCartao = false; if (l[0] === 4) r.semParcela = false; irTela(l[0]); };
+      b.onclick = function(){
+        r.voltar8 = true; if (l[0] === 3) r.semCartao = false; if (l[0] === 4) r.semParcela = false;
+        /* as marcadas como pagas são guardadas pela posição: mudar a lista desalinharia */
+        if (l[0] <= 4) r.jaPagas = [];
+        irTela(l[0]);
+      };
       li.appendChild(esq); li.appendChild(b); ul.appendChild(li);
     });
     rc.appendChild(ul); c.appendChild(rc);
@@ -887,7 +905,8 @@
       var gc = el("section", "cartao guardado"); gc.id = "vGuardado";
       gc.appendChild(el("p", "rotulo", rs.length > 1 ? "Você guardou nestes " + rs.length + " ciclos" : "Você guardou neste ciclo"));
       gc.appendChild(el("p", "valor-grande medio", brl(guardado)));
-      gc.appendChild(el("p", "nota", "Separado antes de tudo, como você combinou. Continue assim."));
+      var fechouBem = rs[rs.length - 1].sobra >= 0;
+      gc.appendChild(el("p", "nota", fechouBem ? "Separado antes de tudo, como você combinou. Continue assim." : "Separado antes de tudo. Este ciclo apertou: se precisar, dá para guardar menos em Ajustes."));
       res.appendChild(gc);
     }
     function bloco(titulo, sobra, gasto, extras, cat, varios){
@@ -1067,7 +1086,7 @@
       rotulo: "Saldo real hoje", id: "saldoReal", idBotao: "saldoAjustar", botao: "Ajustar saldo",
       ok: function(v){
         if (!M.temNumero(v)) return "Digite o saldo em números. Pode ser 0.";
-        var d = M.ajustarSaldo(S, v, hojeISO()); salvar(); render();
+        var d = M.ajustarSaldo(S, v, hojeNoCiclo()); salvar(); render();
         toast(d === 0 ? "O saldo já batia" : "Saldo ajustado: " + (d < 0 ? "−" : "+") + brl(Math.abs(d), true));
       } });
     else if (t.id === "guardarMudar") pedirValor({ titulo: "Guardar por mês", texto: "Esse valor sai do salário antes de tudo. Ponha 0 para não guardar.",

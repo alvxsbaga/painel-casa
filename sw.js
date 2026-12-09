@@ -1,5 +1,5 @@
 /* Painel Casa: guarda o app no aparelho para funcionar sem internet. */
-const VERSAO = 'ffc0ab9e';
+const VERSAO = '0b0ae152';
 const CACHE = 'painel-casa-' + VERSAO;
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icone-180.png', './icone-512.png'];
 

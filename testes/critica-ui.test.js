@@ -167,3 +167,45 @@ test("apresentação concluída liga a dica de primeiro uso", async () => {
   await p.clicar("#aAbrir");
   assert.ok(visivel(p, "#dicaUso"));
 });
+
+/* ---- correções da revisão ---- */
+test("salário adiado: gasto de hoje conta no ciclo que está na tela", async () => {
+  const e = ex(); e.contas.forEach(c => c.paga = "2026-12-07"); e.viradaAdiada = "2027-01-08";
+  const p = await abrir({ hoje: "2027-01-08", estado: e });
+  assert.ok(visivel(p, "#app"));
+  const antes = p.txt("#livreValor");
+  await p.clicar("#btnMais"); await p.digitar("#lValor", "50"); await p.clicar("#lOk");
+  assert.notStrictEqual(p.txt("#livreValor"), antes, "o herói muda");
+  assert.strictEqual(p.salvo().lanc.slice(-1)[0].data, "2027-01-06", "fica no último dia do ciclo (véspera do salário)");
+});
+test("voltar do Mudar não pula a checagem", async () => {
+  const p = await abrir({ hoje: H });
+  await p.clicar("#aComecar"); await p.clicar('[data-casa="luz"]'); await p.digitar("#casa-luz-valor", "180"); await p.digitar("#casa-luz-dia", "12");
+  await p.clicar("#aSeguir"); await p.clicar("#aPular"); await p.clicar("#aPular");
+  await p.digitar("#pag-0-valor", "2000"); await p.clicar('[data-pag="0"][data-modo="util"]'); await p.digitar("#pag-0-dia", "5");
+  await p.clicar("#aSeguir"); await p.clicar("#aPular"); await p.digitar("#aSaldo", "100"); await p.clicar("#aSeguir");
+  await p.clicar("#aMudar-5"); await p.digitar("#pag-0-valor", ""); await p.clicar("#aVoltar");
+  assert.strictEqual(tela(p), "5"); assert.strictEqual(p.txt("#aErro"), "Falta o valor do salário.");
+});
+test("mudar contas no resumo limpa as marcadas como pagas", async () => {
+  const p = await abrir({ hoje: H });
+  await ateResumo(p, "1500");
+  await p.clicar('[data-japaga="0"]');
+  assert.strictEqual(p.salvo().apresentacao.rascunho.jaPagas.length, 1);
+  await p.clicar("#aMudar-2");
+  assert.strictEqual(p.salvo().apresentacao.rascunho.jaPagas.length, 0);
+});
+test("duas pendências da mesma conta: paga e tira só a tocada", async () => {
+  const e = ex(); e.pendentes = [
+    { contaId: "nubank", nome: "Nubank", valor: 700, venc: "2026-10-10", paga: null },
+    { contaId: "nubank", nome: "Nubank", valor: 900, venc: "2026-11-10", paga: null }];
+  const p = await abrir({ hoje: H, estado: e });
+  await p.clicar('#fixasLista [data-pendente][data-venc="2026-11-10"]');
+  await p.clicar("#mPagar");
+  const s = p.salvo().pendentes;
+  assert.strictEqual(s.find(x => x.venc === "2026-11-10").paga, "2026-12-07");
+  assert.strictEqual(s.find(x => x.venc === "2026-10-10").paga, null);
+  await p.clicar('#fixasLista [data-pendente][data-venc="2026-10-10"]');
+  await p.clicar("#mApagar"); await p.clicar("#pTirar");
+  assert.deepStrictEqual(p.salvo().pendentes.map(x => x.venc), ["2026-11-10"]);
+});

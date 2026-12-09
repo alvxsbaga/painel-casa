@@ -1,6 +1,6 @@
 /* Painel Casa: paleta Rosé e ameixa. Rosé = ação e "agora"; ameixa = dinheiro que saiu; verde = pago/ok. */
-@font-face{font-family:"Fraunces";font-style:normal;font-weight:600;font-display:swap;
-  src:url("fonte/fraunces-600-latin.woff2") format("woff2")}
+@font-face{font-family:"Young Serif";font-style:normal;font-weight:400;font-display:swap;
+  src:url("fonte/young-serif-400-latin.woff2") format("woff2")}
 :root{
   color-scheme:light dark;
   --bg:#FBF5F7;--card:#FFFFFF;--card2:#FBF3F6;--fill:#F3E6EC;--line:#EEDDE5;
@@ -15,7 +15,7 @@
   --shadow:rgba(31,26,29,.10);
   --r-card:20px;--r-in:14px;--r-pill:999px;
   --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --f-voz:"Fraunces",Georgia,"Times New Roman",serif;
+  --f-voz:"Young Serif",Georgia,"Times New Roman",serif;
   --topo:env(safe-area-inset-top,0px);--base:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme:dark){:root{
@@ -44,7 +44,7 @@ h1,h2,h3,p{margin:0}
 h1,h2,h3{text-wrap:balance}
 p{text-wrap:pretty}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.voz{font-family:var(--f-voz);font-weight:600;font-variant-numeric:lining-nums proportional-nums;letter-spacing:-.01em}
+.voz{font-family:var(--f-voz);font-weight:400;font-variant-numeric:lining-nums proportional-nums;letter-spacing:-.01em}
 
 /* ---------- estrutura ---------- */
 #app{max-width:600px;margin:0 auto;min-height:100vh;padding:0 max(16px,env(safe-area-inset-left)) calc(116px + var(--base))}
@@ -52,7 +52,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   margin:0 -16px;padding:calc(12px + var(--topo)) 16px 12px;background:color-mix(in srgb,var(--bg) 88%,transparent);
   -webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px)}
 .topo-esq{display:flex;align-items:center;gap:8px;min-width:0}
-.topo h1{font-family:var(--f-voz);font-size:clamp(1.4rem,6.6vw,1.85rem);font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.topo h1{font-family:var(--f-voz);font-size:clamp(1.4rem,6.6vw,1.85rem);font-weight:400;letter-spacing:-.01em;line-height:1.15}
 .topo .sub{color:var(--ink2);font-size:.9375rem}
 .btn-icone{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--ink2);flex:none}
 .btn-icone svg{width:20px;height:20px}
@@ -71,7 +71,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 /* herói */
 .heroi{padding:20px}
 .rotulo{color:var(--ink2);font-weight:600;font-size:.95rem}
-.valor-grande{font-family:var(--f-voz);font-size:2.9rem;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:6px 0 4px;font-variant-numeric:lining-nums proportional-nums}
+.valor-grande{font-family:var(--f-voz);font-size:2.9rem;font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:6px 0 4px;font-variant-numeric:lining-nums proportional-nums}
 .heroi.falta .valor-grande{color:var(--neg)}
 .desconta{color:var(--ink2);font-size:.9375rem;margin-top:2px}
 .barra{position:relative;height:10px;border-radius:var(--r-pill);background:var(--fill);margin:2.2rem 0 8px}
@@ -119,7 +119,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 
 /* dica de primeiro uso */
 .dica-uso{display:flex;flex-direction:column;gap:10px;background:var(--acc-soft);color:var(--ink)}
-.dica-uso h2{font-family:var(--f-voz);font-weight:600;font-size:1.2rem}
+.dica-uso h2{font-family:var(--f-voz);font-weight:400;font-size:1.2rem}
 .dica-uso ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .dica-uso .btn{align-self:flex-start}
 
@@ -206,7 +206,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .campo .com-pre input{padding-left:44px}
 .campo-dinheiro{position:relative;display:block}
 .campo-dinheiro .pre{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:1.3rem;font-weight:700;color:var(--muted)}
-.campo-dinheiro input{width:100%;height:68px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:0 16px 0 56px;font:inherit;font-family:var(--f-voz);font-size:2.2rem;font-weight:600;color:var(--ink)}
+.campo-dinheiro input{width:100%;height:68px;border-radius:var(--r-in);border:0;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);padding:0 16px 0 56px;font:inherit;font-family:var(--f-voz);font-size:2.2rem;font-weight:400;color:var(--ink)}
 .campo-dinheiro input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--acc)}
 .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .cats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:6px 2px;border-radius:var(--r-in);background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);font-size:.875rem;font-weight:650;color:var(--ink2);overflow-wrap:anywhere}
@@ -229,7 +229,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .passo{color:var(--ink2);font-size:.9375rem;font-weight:600}
 .apres-topo .btn-icone{color:var(--ink)}
 .apres-corpo{flex:1;display:flex;flex-direction:column;gap:12px}
-.apres-h{font-family:var(--f-voz);font-size:1.75rem;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.apres-h{font-family:var(--f-voz);font-size:1.75rem;font-weight:400;letter-spacing:-.01em;line-height:1.15}
 .apres-h.grande{font-size:2.3rem}
 .apres-s{color:var(--ink2);font-size:1rem}
 .apres-erro{margin:0 0 4px;color:var(--neg);font-weight:600;font-size:.95rem;text-align:center}

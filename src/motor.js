@@ -140,7 +140,14 @@
     var pagasAgora = soma(devidas.filter(function(x){ return x.sit.k === "paga"; }), function(x){ return x.valor; })
       + soma(pend.filter(function(p){ return p.paga; }), function(p){ return lerValor(p.valor); });
     var saldoEstimado = lerValor(C.saldoInicial) + salario - guardar - pagasAgora - gasto + extras + ajustes;
+    var abertos = pendAbertas.concat(devidas.filter(function(x){ return x.sit.k !== "paga"; }));
+    var ate7 = somaDias(hoje, 6);
+    var porTipo = { casa: 0, cartao: 0, parcela: 0 };
+    lista.forEach(function(x){ porTipo[porTipo.hasOwnProperty(x.conta.tipo) ? x.conta.tipo : "casa"] += x.valor; });
     return {
+      emAberto: soma(abertos, function(x){ return x.valor; }),
+      em7: soma(abertos.filter(function(x){ return x.venc <= ate7; }), function(x){ return x.valor; }),
+      jaPago: pagasAgora, porTipo: porTipo, porCategoria: porCategoria(L),
       ciclo: ciclo, base: base, gasto: gasto, extras: extras, ajustes: ajustes, livre: livre,
       diasRestantes: diasRestantes, porDia: Math.max(0, livre) / diasRestantes,
       fracGasto: fracGasto, fracTempo: fracTempo, ritmo: ritmo, extraParaRitmo: extraParaRitmo,
@@ -148,6 +155,15 @@
       pctSalario: totalSal > 0 ? Math.round(totalFixas / totalSal * 100) : 0,
       terminando: terminando, saldoEstimado: saldoEstimado, lanc: L
     };
+  }
+
+  var NOMES_CATEGORIA = { mercado: "Mercado", transporte: "Transporte", casa: "Casa", outros: "Outros" };
+  /* gastos por categoria, só as que têm valor, maior primeiro; categoria desconhecida vira "outros" */
+  function porCategoria(lanc){
+    var t = { mercado: 0, transporte: 0, casa: 0, outros: 0 };
+    lanc.forEach(function(l){ if (l.tipo === "gasto") t[t.hasOwnProperty(l.cat) ? l.cat : "outros"] += lerValor(l.valor); });
+    return Object.keys(t).filter(function(k){ return t[k] > 0; }).map(function(k){ return { cat: k, valor: t[k] }; })
+      .sort(function(a, b){ return b.valor - a.valor; });
   }
 
   function jaPagaFn(C){
@@ -165,7 +181,7 @@
     while (precisaVirar(e, hoje) && guarda++ < 60){
       var ciclo = cicloDoEstado(e), r = resumo(e, ciclo.fim), ja = jaPagaFn(e.ciclo);
       var cat = { mercado: 0, transporte: 0, casa: 0, outros: 0 };
-      r.lanc.forEach(function(l){ if (l.tipo === "gasto") cat[cat.hasOwnProperty(l.cat) ? l.cat : "outros"] += lerValor(l.valor); });
+      r.porCategoria.forEach(function(x){ cat[x.cat] = x.valor; });
       resumos.push({ inicio: ciclo.inicio, fim: ciclo.fim, sobra: r.livre, gasto: r.gasto, extras: r.extras, porCategoria: cat });
       var novosPend = (e.pendentes || []).filter(function(p){ return !p.paga; });
       r.contas.forEach(function(x){
@@ -329,7 +345,7 @@
     novoEstado: novoEstado, lancar: lancar, apagarLanc: apagarLanc, editarLanc: editarLanc, marcarPaga: marcarPaga, desmarcar: desmarcar,
     salvarConta: salvarConta, apagarConta: apagarConta, trocarPagamentos: trocarPagamentos, ajustarSaldo: ajustarSaldo, concluirApresentacao: concluirApresentacao, validarCopia: validarCopia,
     precisaVirar: precisaVirar, virar: virar, cartoesParaFatura: cartoesParaFatura, clone: clone,
-    MESES: MESES, resumo: resumo, lancDoCiclo: lancDoCiclo,
+    MESES: MESES, NOMES_CATEGORIA: NOMES_CATEGORIA, resumo: resumo, lancDoCiclo: lancDoCiclo,
     lerValor: lerValor, temNumero: temNumero, brl: brl, vencimentosNoCiclo: vencimentosNoCiclo, ativa: ativa, vencimentoNoCiclo: vencimentoNoCiclo, contasDoCiclo: contasDoCiclo, situacao: situacao,
     somaDias: somaDias, diasEntre: diasEntre, diaSemana: diaSemana, diasNoMes: diasNoMes,
     dataPagamento: dataPagamento, cicloEm: cicloEm, _iso: iso, _partes: partes, _somaMeses: somaMeses

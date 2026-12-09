@@ -436,14 +436,59 @@
       pagamentos: r.pagamentos.slice(0, r.vezes), guardar: r.guardar || 0, saldo: r.saldo || 0, jaPagas: r.jaPagas
     };
   }
-  function telaValida(n, r){
-    if (n === 2) return CASA.every(function(c){ var x = r.casa[c[0]]; return !x || !x.on || itemOk(x); }) &&
-      r.outras.every(function(o){ return vazio(o, ["nome", "valor", "dia"]) || itemOk(o, true); });
-    if (n === 3) return r.cartoes.every(function(o){ return vazio(o, ["nome", "valor", "dia", "limite"]) || itemOk(o, true); });
-    if (n === 4) return r.parcelas.every(function(o){ return vazio(o, ["nome", "valor", "dia", "pAtual", "pTotal"]) || (itemOk(o, true) && M.lerValor(o.pTotal) >= 1); });
-    if (n === 5) return r.pagamentos.slice(0, r.vezes).every(function(p){ return M.lerValor(p.valor) > 0 && diaOk(p.dia); });
-    if (n === 7) return M.temNumero(r.saldo);
-    return true;
+  /* o que falta em cada tela, na ordem dos campos: [{ id do campo, frase }] */
+  function faltas(n, r){
+    var f = [];
+    function falta(id, msg){ f.push({ id: id, msg: msg }); }
+    function dia(id, nome, v){ if (!diaOk(v)) falta(id, "Falta o dia em que " + nome + " vence (de 1 a 31)."); }
+    if (n === 2){
+      CASA.forEach(function(c){
+        var x = r.casa[c[0]]; if (!x || !x.on) return;
+        if (!(M.lerValor(x.valor) > 0)) falta("casa-" + c[0] + "-valor", "Falta o valor de " + c[1] + ".");
+        dia("casa-" + c[0] + "-dia", c[1], x.dia);
+      });
+      r.outras.forEach(function(o, i){
+        if (vazio(o, ["nome", "valor", "dia"])) return;
+        var nome = String(o.nome || "").trim();
+        if (!nome) falta("outra-" + i + "-nome", "Falta o nome da conta.");
+        if (!(M.lerValor(o.valor) > 0)) falta("outra-" + i + "-valor", "Falta o valor de " + (nome || "a conta") + ".");
+        dia("outra-" + i + "-dia", nome || "a conta", o.dia);
+      });
+    }
+    if (n === 3) r.cartoes.forEach(function(o, i){
+      if (vazio(o, ["nome", "valor", "dia", "limite"])) return;
+      var nome = String(o.nome || "").trim();
+      if (!nome) falta("cartao-" + i + "-nome", "Falta o nome do cartão.");
+      if (!M.temNumero(o.valor) || M.lerValor(o.valor) < 0) falta("cartao-" + i + "-valor", "Falta a fatura do " + (nome || "cartão") + ". Se não tem fatura este mês, ponha 0.");
+      dia("cartao-" + i + "-dia", nome || "o cartão", o.dia);
+    });
+    if (n === 4) r.parcelas.forEach(function(o, i){
+      if (vazio(o, ["nome", "valor", "dia", "pAtual", "pTotal"])) return;
+      var nome = String(o.nome || "").trim();
+      if (!nome) falta("parcela-" + i + "-nome", "Falta dizer o que é a parcela.");
+      if (!(M.lerValor(o.valor) > 0)) falta("parcela-" + i + "-valor", "Falta o valor da parcela de " + (nome || "compra") + ".");
+      dia("parcela-" + i + "-dia", "a parcela", o.dia);
+      if (!(M.lerValor(o.pTotal) >= 1)) falta("parcela-" + i + "-total", "Falta de quantas parcelas é " + (nome || "a compra") + ".");
+    });
+    if (n === 5) r.pagamentos.slice(0, r.vezes).forEach(function(p, i){
+      var qual = r.vezes > 1 ? (i === 0 ? "do primeiro pagamento" : "do segundo pagamento") : "do salário";
+      if (!(M.lerValor(p.valor) > 0)) falta("pag-" + i + "-valor", "Falta o valor " + qual + ".");
+      if (!diaOk(p.dia)) falta("pag-" + i + "-dia", p.modo === "util" ? "Falta qual dia útil o salário cai." : "Falta o dia em que o salário cai (de 1 a 31).");
+    });
+    if (n === 7 && !M.temNumero(r.saldo)) falta("aSaldo", "Digite o saldo de hoje. Pode ser 0.");
+    return f;
+  }
+  function telaValida(n, r){ return !faltas(n, r).length; }
+  /* mostra a primeira coisa que falta; com levar=true também põe o cursor no campo */
+  function mostrarFalta(levar){
+    var box = $("aErro"); if (!box) return;
+    var f = faltas(S.apresentacao.tela, rasc());
+    document.querySelectorAll("#apres [aria-invalid]").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    box.hidden = !f.length; box.textContent = f.length ? f[0].msg : "";
+    if (!f.length) return;
+    var campo = $(f[0].id); if (!campo) return;
+    campo.setAttribute("aria-invalid", "true");
+    if (levar){ try { campo.focus(); } catch (e) {} }
   }
   function campo(rotulo, id, valor, op){
     op = op || {};
@@ -454,7 +499,7 @@
     l.appendChild(i); return l;
   }
   function atualizarPe(){
-    var n = S.apresentacao.tela, b = $("aSeguir"); if (b) b.disabled = !telaValida(n, rasc());
+    var n = S.apresentacao.tela, e = $("aErro"); if (e && !e.hidden) mostrarFalta(false);
     if (n === 8) resumoApres();
   }
   function irTela(n){ S.apresentacao.tela = n; salvar(); TELAS.apres(); try { window.scrollTo(0, 0); } catch (e) {} }
@@ -470,7 +515,8 @@
     var corpo = el("div", "apres-corpo"); box.appendChild(corpo);
     var pe = el("div", "apres-pe");
     var seguir = el("button", "btn bloco", n === 8 ? "Abrir meu painel" : "Continuar"); seguir.type = "button"; seguir.id = n === 8 ? "aAbrir" : "aSeguir";
-    pe.appendChild(seguir);
+    var aviso = el("p", "apres-erro"); aviso.id = "aErro"; aviso.setAttribute("role", "alert"); aviso.hidden = true;
+    pe.appendChild(aviso); pe.appendChild(seguir);
     var pular = { 3: "Não uso cartão", 4: "Não tenho parcelas", 6: "Agora não" }[n];
     if (pular){ var pb = el("button", "link", pular); pb.type = "button"; pb.id = "aPular"; pe.appendChild(pb); }
     pe.hidden = n === 1; box.appendChild(pe);
@@ -480,7 +526,7 @@
       irTela(n + 1);
     };
     seguir.onclick = function(){
-      if (!telaValida(n, r)) return;
+      if (!telaValida(n, r)){ mostrarFalta(true); return; }
       if (n === 3) r.semCartao = false; if (n === 4) r.semParcela = false;
       if (n === 8){ M.concluirApresentacao(S, paraMotor(r), hojeISO()); salvar(); pagina = "inicio"; ir("inicio"); toast("Pronto! Este é o seu painel."); return; }
       irTela(n + 1);

@@ -10,10 +10,9 @@ async function ateTela4(p){
   assert.strictEqual(tela(p), "2");
   for (const [k, v, d] of [["aluguel", "900", "5"], ["luz", "180", "12"], ["agua", "90", "19"], ["internet", "100", "20"]]){
     await p.clicar(`[data-casa="${k}"]`);
-    assert.ok(p.q("#aSeguir").disabled, "marcado sem valor bloqueia");
+    await p.clicar("#aSeguir"); assert.strictEqual(tela(p), "2", "marcado sem valor não passa"); assert.ok(p.txt("#aErro"));
     await p.digitar(`#casa-${k}-valor`, v); await p.digitar(`#casa-${k}-dia`, d);
   }
-  assert.ok(!p.q("#aSeguir").disabled);
   await p.clicar("#aSeguir");
   assert.strictEqual(tela(p), "3");
   await p.digitar("#cartao-0-nome", "Nubank"); await p.digitar("#cartao-0-valor", "640"); await p.digitar("#cartao-0-dia", "10");
@@ -32,7 +31,7 @@ test("caminho completo monta o painel", async () => {
   await ateTela4(p);
   await p.clicar("#aPular");
   assert.strictEqual(tela(p), "5");
-  assert.ok(p.q("#aSeguir").disabled, "salário é obrigatório");
+  await p.clicar("#aSeguir"); assert.strictEqual(tela(p), "5", "salário é obrigatório");
   await p.digitar("#pag-0-valor", "2.400");
   await p.clicar('[data-pag="0"][data-modo="util"]');
   await p.digitar("#pag-0-dia", "5");
@@ -84,7 +83,7 @@ test("duas datas de salário", async () => {
   await p.clicar("#aComecar"); await p.clicar("#aSeguir"); await p.clicar("#aPular"); await p.clicar("#aPular");
   await p.clicar('[data-vezes="2"]');
   await p.digitar("#pag-0-valor", "1400");
-  assert.ok(p.q("#aSeguir").disabled);
+  await p.clicar("#aSeguir"); assert.strictEqual(p.txt("#aErro"), "Falta o valor do segundo pagamento.");
   await p.digitar("#pag-1-valor", "1000");
   await p.clicar('[data-pag="1"][data-modo="fixo"]');
   await p.digitar("#pag-1-dia", "20");
@@ -96,10 +95,15 @@ test("outra conta da casa", async () => {
   const p = await abrir({ hoje: H });
   await p.clicar("#aComecar");
   await p.clicar("#aOutraConta");
-  assert.ok(!p.q("#aSeguir").disabled, "linha em branco é ignorada");
   await p.digitar("#outra-0-nome", "Escola");
-  assert.ok(p.q("#aSeguir").disabled, "linha começada precisa de valor e dia"); await p.digitar("#outra-0-valor", "300"); await p.digitar("#outra-0-dia", "10");
-  assert.ok(!p.q("#aSeguir").disabled);
+  await p.clicar("#aSeguir"); assert.strictEqual(p.txt("#aErro"), "Falta o valor de Escola.", "linha começada precisa de valor e dia");
+  await p.digitar("#outra-0-valor", "300"); await p.digitar("#outra-0-dia", "10");
+  await p.clicar("#aSeguir"); assert.strictEqual(tela(p), "3");
+});
+test("linha em branco é ignorada", async () => {
+  const p = await abrir({ hoje: H });
+  await p.clicar("#aComecar"); await p.clicar("#aOutraConta");
+  await p.clicar("#aSeguir"); assert.strictEqual(tela(p), "3");
 });
 test("iPhone no Safari mostra como instalar", async () => {
   const p = await abrir({ hoje: H, ua: IPHONE, standalone: false });

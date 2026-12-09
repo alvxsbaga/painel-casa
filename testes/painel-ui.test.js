@@ -13,7 +13,7 @@ test("a pagar por mês: 6 barras com valores e março apertando", async () => {
   const p = await abrir({ hoje: H, estado: ex() });
   const meses = [...p.d.querySelectorAll("#mesesBarras .mes")];
   assert.strictEqual(meses.length, 6);
-  assert.deepStrictEqual(meses.map(m => m.querySelector(".mes-v").textContent), ["1,9k","1k","1,9k","2,8k","1,9k","1,9k"]);
+  assert.deepStrictEqual(meses.map(m => m.querySelector(".mes-v").textContent), ["1,9 mil","1 mil","1,9 mil","2,8 mil","1,9 mil","1,9 mil"]);
   assert.deepStrictEqual(meses.map(m => m.querySelector(".mes-r").textContent), ["dez","jan","fev","mar","abr","mai"]);
   assert.ok(meses[0].classList.contains("agora"));
   assert.ok(meses[3].classList.contains("aperta"));
@@ -22,7 +22,7 @@ test("a pagar por mês: 6 barras com valores e março apertando", async () => {
   assert.strictEqual(p.txt("#mesesResumo"), "mar aperta");
   assert.ok(parseFloat(meses[1].querySelector("i").style.height) >= 2);
 });
-test("valor abaixo de mil sem k", async () => {
+test("valor abaixo de mil sem \"mil\"", async () => {
   const e = ex(); e.contas = e.contas.filter(c => c.id === "luz");
   const p = await abrir({ hoje: H, estado: e });
   assert.strictEqual(p.q("#mesesBarras .mes .mes-v").textContent, "180");
@@ -49,7 +49,7 @@ test("contas por tipo", async () => {
   const p = await abrir({ hoje: H, estado: ex() });
   assert.strictEqual(p.txt("#tiposTotal"), "R$ 1.910");
   assert.deepStrictEqual([...p.d.querySelectorAll("#tiposBarra i")].map(i => i.className), ["t-casa", "t-cartao"]);
-  assert.deepStrictEqual([...p.d.querySelectorAll("#tiposLeg li")].map(l => l.textContent.replace(/\u00a0/g, " ").trim()), ["Casa R$ 1.270", "Cartão R$ 640"]);
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tiposLeg li")].map(l => l.textContent.replace(/\u00a0/g, " ").trim()), ["Casa R$ 1.270", "Cartões R$ 640"]);
 });
 test("gastos do ciclo por categoria e cartões vazios somem", async () => {
   const vazio = await abrir({ hoje: H, estado: ex({ contas: [] }) });

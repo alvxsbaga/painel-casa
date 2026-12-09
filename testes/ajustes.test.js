@@ -14,6 +14,7 @@ async function enviarArquivo(p, texto){
 test("ajustar saldo", async () => {
   const e = ex(), est = M.resumo(e, H).saldoEstimado;
   const p = await ajustes(e);
+  await p.clicar("#saldoMudar");
   await p.digitar("#saldoReal", String(est - 50).replace(".", ","));
   await p.clicar("#saldoAjustar");
   assert.strictEqual(p.txt("#toastTxt"), "Saldo ajustado: −R$ 50");
@@ -38,6 +39,9 @@ test("restaurar cópia válida", async () => {
   const outra = ex(); outra.contas = outra.contas.slice(0, 2);
   const p = await ajustes(ex());
   await enviarArquivo(p, JSON.stringify(outra));
+  assert.strictEqual(p.salvo().contas.length, 5, "pergunta antes de trocar");
+  assert.match(p.txt("#pTitulo"), /Restaurar esta cópia/);
+  await p.clicar("#pRestaurar");
   assert.strictEqual(p.salvo().contas.length, 2);
   assert.ok(visivel(p, "#pg-inicio"));
 });
@@ -50,7 +54,7 @@ test("restaurar cópia do painel de vendas é recusado", async () => {
 test("restaurar arquivo quebrado", async () => {
   const p = await ajustes(ex());
   await enviarArquivo(p, "{isso não é json");
-  assert.strictEqual(p.txt("#toastTxt"), "Arquivo não reconhecido.");
+  assert.strictEqual(p.txt("#toastTxt"), "Esse arquivo não é uma cópia do Painel Casa. Escolha o arquivo que começa com painel-casa-.");
 });
 test("restaurar pela apresentação", async () => {
   const p = await abrir({ hoje: H });
@@ -58,19 +62,23 @@ test("restaurar pela apresentação", async () => {
   assert.ok(visivel(p, "#app"));
 });
 test("refazer apresentação", async () => {
-  const p = await ajustes(ex(), w => { w.confirm = () => true; });
+  const p = await ajustes(ex());
   await p.clicar("#refazer");
+  assert.strictEqual(p.salvo().contas.length, 5, "pergunta antes de apagar");
+  await p.clicar("#pZerar");
   assert.ok(visivel(p, "#apres"));
   assert.strictEqual(p.q("#apres").getAttribute("data-tela"), "1");
   assert.strictEqual(p.salvo().contas.length, 0);
 });
 test("refazer cancelado não apaga", async () => {
-  const p = await ajustes(ex(), w => { w.confirm = () => false; });
+  const p = await ajustes(ex());
   await p.clicar("#refazer");
+  await p.clicar("#pCancelar");
   assert.strictEqual(p.salvo().contas.length, 5);
 });
 test("editar guardar por mês", async () => {
   const p = await ajustes(ex());
+  await p.clicar("#guardarMudar");
   await p.digitar("#guardarValor", "200");
   await p.clicar("#guardarSalvar");
   assert.strictEqual(p.salvo().guardar, 200);

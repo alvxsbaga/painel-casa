@@ -26,7 +26,10 @@
 
 <div id="app" hidden>
   <header class="topo">
-    <div><h1 id="titulo">Início</h1><p id="subtitulo" class="sub"></p></div>
+    <div class="topo-esq">
+      <button type="button" id="btnVoltar" class="btn-icone" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div><h1 id="titulo">Início</h1><p id="subtitulo" class="sub"></p></div>
+    </div>
     <button type="button" id="btnAjustes" class="btn-icone" aria-label="Ajustes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -41,28 +44,40 @@
         <button type="button" class="btn sec pequeno" data-acao="copia">Fazer cópia</button>
       </div>
 
+      <section class="cartao dica-uso" id="dicaUso" aria-labelledby="dicaUsoH" hidden>
+        <h2 id="dicaUsoH">Como usar no dia a dia</h2>
+        <ul>
+          <li>Gastou? Toque em <b>Lançar</b>, embaixo, e anote o valor. O livre para gastar já muda.</li>
+          <li>Pagou uma conta? Toque nela e depois em <b>Paguei</b>.</li>
+          <li>Recebeu um extra? Lance também, em <b>Recebi extra</b>. Extras não entram nas previsões, só somam quando chegam.</li>
+        </ul>
+        <p id="dicaSafari" hidden>Você está usando pelo Safari. O que fica aqui não aparece no ícone da Tela de Início, e o iPhone pode apagar depois de uns dias sem uso. Faça uma cópia agora para não perder nada.</p>
+        <div class="linha-selo"><button type="button" class="btn" id="dicaOk">Entendi</button><button type="button" class="btn sec" id="dicaCopia" data-acao="copia" hidden>Fazer cópia</button></div>
+      </section>
+
       <section class="cartao heroi" id="livre" aria-labelledby="livreRotulo">
         <p class="rotulo" id="livreRotulo"></p>
         <p class="valor-grande" id="livreValor"></p>
+        <p class="desconta" id="desconta"></p>
         <p class="nota" id="porDia"></p>
-        <div class="barra" id="barra" aria-hidden="true"><i id="barraFill"></i><span id="barraMarca"></span></div>
-        <div class="barra-leg"><span id="gastouDe"></span><span id="barraHoje">hoje</span></div>
+        <div class="barra" id="barra" aria-hidden="true"><i id="barraFill"></i><span class="marca-hoje" id="barraMarca"><b id="barraHoje">hoje</b></span></div>
+        <p class="barra-leg" id="gastouDe"></p>
         <div class="linha-selo"><span class="chip" id="ritmo"></span><button type="button" class="link" id="verGastos">Ver gastos do ciclo</button></div>
         <p class="dica" id="dica" hidden></p>
         <dl class="numeros">
-          <div><dt>Em aberto</dt><dd id="nAberto"></dd></div>
-          <div><dt>Em 7 dias</dt><dd id="n7"></dd></div>
-          <div><dt>Já pago</dt><dd id="nPago"></dd></div>
+          <div><dt>Contas a pagar</dt><dd id="nAberto"></dd></div>
+          <div><dt>Vencem em 7 dias</dt><dd id="n7"></dd></div>
+          <div><dt>Já paguei</dt><dd id="nPago"></dd></div>
         </dl>
       </section>
 
       <section class="cartao" id="meses" aria-labelledby="mesesH" hidden>
-        <div class="cab"><h2 id="mesesH">A pagar por mês</h2><p class="cab-dir" id="mesesResumo"></p></div>
+        <div class="cab"><h2 id="mesesH">A pagar a cada salário</h2><p class="cab-dir" id="mesesResumo"></p></div>
         <div class="meses" id="mesesBarras"></div>
       </section>
 
       <section class="cartao" aria-labelledby="fixasH">
-        <div class="cab"><h2 id="fixasH">Contas fixas</h2><p class="cab-dir"><b id="fixasTotal"></b> <span id="fixasPct"></span></p></div>
+        <div class="cab"><h2 id="fixasH">Contas do ciclo</h2><p class="cab-dir"><b id="fixasTotal"></b> <span id="fixasPct"></span></p></div>
         <ul class="lista" id="fixasLista"></ul>
         <p class="vazio" id="fixasVazio" hidden>Nenhuma conta neste ciclo.</p>
       </section>
@@ -76,6 +91,7 @@
       <section class="cartao" id="cats" aria-labelledby="catsH" hidden>
         <div class="cab"><h2 id="catsH">Gastos do ciclo</h2><p class="cab-dir"><b id="catsTotal"></b></p></div>
         <ul class="cats-lista" id="catsLista"></ul>
+        <button type="button" class="link cats-ver" id="catsVer">Ver cada gasto</button>
       </section>
 
       <p class="cartao fino" id="terminando" hidden></p>
@@ -95,8 +111,8 @@
     <button type="button" data-ir="inicio" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span>
     </button>
-    <button type="button" id="btnMais" class="mais" aria-label="Lançar gasto ou extra">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <button type="button" id="btnMais" class="mais">
+      <span class="bola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Lançar</span>
     </button>
     <button type="button" data-ir="contas">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Contas</span><b class="badge" id="badgeAtraso" hidden></b>
@@ -112,16 +128,24 @@
       <button type="button" data-tipo="gasto" aria-pressed="true">Gastei</button>
       <button type="button" data-tipo="extra" aria-pressed="false">Recebi extra</button>
     </div>
-    <label class="campo-dinheiro"><span class="sr">Valor</span><span class="pre" aria-hidden="true">R$</span><input id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
     <div class="cats" id="lCats" role="group" aria-label="Categoria">
       <button type="button" data-cat="mercado" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Mercado</button>
       <button type="button" data-cat="transporte" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M7 20v-3M17 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>Transporte</button>
       <button type="button" data-cat="casa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg>Casa</button>
       <button type="button" data-cat="outros" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg>Outros</button>
     </div>
+    <label class="campo-dinheiro"><span class="sr">Valor</span><span class="pre" aria-hidden="true">R$</span><input id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
     <label class="campo" id="lDescW" hidden>De onde veio<input id="lDesc" autocomplete="off" placeholder="Ex.: bico de sábado"></label>
-    <p class="previa" id="lPrevia"></p>
-    <button type="button" class="btn bloco" id="lOk" disabled>Lançar</button>
+    <div class="seg" role="group" aria-label="Quando" id="lQuando">
+      <button type="button" data-quando="hoje" aria-pressed="true">Hoje</button>
+      <button type="button" data-quando="ontem" aria-pressed="false">Ontem</button>
+      <button type="button" data-quando="outro" aria-pressed="false">Outro dia</button>
+    </div>
+    <label class="campo" id="lDataW" hidden>Dia do gasto<input id="lData" type="date" autocomplete="off"></label>
+    <div class="fixo-pe">
+      <p class="previa" id="lPrevia" aria-live="polite"></p>
+      <button type="button" class="btn bloco" id="lOk" disabled>Lançar</button>
+    </div>
   </div>
 </div>
 
@@ -146,15 +170,15 @@
     <label class="campo">Nome<input id="cNome" autocomplete="off" placeholder="Ex.: Luz"></label>
     <div class="dois">
       <label class="campo" id="cValorL">Valor por mês<input id="cValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
-      <label class="campo">Vence no dia<input id="cDia" inputmode="numeric" autocomplete="off" placeholder="10"></label>
+      <label class="campo">Vence no dia<input id="cDia" inputmode="numeric" autocomplete="off" placeholder="ex.: 10"></label>
     </div>
     <div class="seg" role="group" aria-label="Repete" id="cRecW">
       <button type="button" data-crec="mensal" aria-pressed="true">Todo mês</button>
       <button type="button" data-crec="unica" aria-pressed="false">Só uma vez</button>
     </div>
     <div class="dois" id="cParcW" hidden>
-      <label class="campo">Parcela atual<input id="cPAtual" inputmode="numeric" autocomplete="off" placeholder="1"></label>
-      <label class="campo">De quantas<input id="cPTotal" inputmode="numeric" autocomplete="off" placeholder="10"></label>
+      <label class="campo">Parcela atual<input id="cPAtual" inputmode="numeric" autocomplete="off" placeholder="ex.: 4"></label>
+      <label class="campo">De quantas<input id="cPTotal" inputmode="numeric" autocomplete="off" placeholder="ex.: 10"></label>
     </div>
     <label class="campo" id="cLimW" hidden>Limite do cartão (opcional)<input id="cLimite" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
     <button type="button" class="btn bloco" id="cSalvar" disabled>Salvar conta</button>
@@ -166,6 +190,7 @@
   <div class="folha" role="dialog" aria-modal="true" aria-labelledby="salTitulo">
     <div class="folha-cab"><span class="pegador" aria-hidden="true"></span><h2 id="salTitulo">Salário</h2><button type="button" class="btn sec pequeno" id="salFechar">Fechar</button></div>
     <div id="salCampos" class="itens"></div>
+    <p class="campo-erro" id="salErro" role="alert" hidden></p>
     <button type="button" class="btn bloco" id="salSalvar">Salvar salário</button>
   </div>
 </div>

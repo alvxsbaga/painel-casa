@@ -13,16 +13,24 @@
     var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
   var MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  /* valor curto das barras: "850", "1,9k", "2k" */
+  /* valor curto das barras: "850", "1,9 mil", "2 mil" (espaço comum: com letra grande quebra em duas linhas) */
   function abreviar(n){
     var r = Math.round(n);
     if (r < 1000) return String(r);
-    return String(Math.round(r / 100) / 10).replace(".", ",") + "k";
+    return String(Math.round(r / 100) / 10).replace(".", ",") + " mil";
   }
   function dataCurta(iso){ return (+iso.slice(8, 10)) + "/" + MES3[+iso.slice(5, 7) - 1]; }
-  function brl(n){ return M.brl(n).replace("R$ ", "R$ "); }
+  /* centavos=true mostra os centavos quando existem (R$ 57,90) */
+  function brl(n, centavos){ return M.brl(n, centavos).replace("R$ ", "R$ "); }
   function dias(n){ return n + (n === 1 ? " dia" : " dias"); }
   function mostrar(id, sim){ var e = $(id); if (e) e.hidden = !sim; }
+  var ICONE = {
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    voltar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'
+  };
+  function comIcone(e, nome){ e.insertAdjacentHTML("afterbegin", ICONE[nome]); return e; }
+  function noIphone(){ return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+  function noSafariSoltinho(){ return noIphone() && !navigator.standalone; }
 
   /* ---------- guardar no aparelho ---------- */
   function carregar(){
@@ -40,21 +48,103 @@
   }
 
   /* ---------- toast ---------- */
-  var toastT = null;
+  var toastT = null, toastMs = 0;
   function toast(txt, acao){
     $("toastTxt").textContent = txt;
     var b = $("toastAcao");
     if (acao){ b.textContent = acao.rotulo; b.hidden = false; b.onclick = function(){ esconderToast(); acao.fn(); }; }
     else { b.hidden = true; b.onclick = null; }
-    $("toast").hidden = false; clearTimeout(toastT);
-    toastT = setTimeout(esconderToast, acao ? 6000 : 3200);
+    $("toast").hidden = false;
+    armarToast(acao ? 10000 : 3500);
   }
+  function armarToast(ms){ clearTimeout(toastT); toastMs = ms; toastT = setTimeout(esconderToast, ms); }
   function esconderToast(){ $("toast").hidden = true; }
+  /* ação que dá para desfazer: guarda o estado de antes e oferece "Desfazer" */
+  function comDesfazer(txt, antes){
+    toast(txt, { rotulo: "Desfazer", fn: function(){ S = antes; salvar(); render(); toast("Desfeito"); } });
+  }
+
+  /* ---------- folhas: foco entra ao abrir e volta para quem abriu ao fechar ---------- */
+  var focoAntes = {};
+  function abrirFolha(id, foco){
+    var f = $(id); focoAntes[id] = document.activeElement; f.hidden = false; ajustarTeclado();
+    var alvo = foco ? (typeof foco === "string" ? $(foco) : foco) : f.querySelector("h2");
+    if (alvo){ if (!alvo.hasAttribute("tabindex") && alvo.tagName === "H2") alvo.setAttribute("tabindex", "-1"); try { alvo.focus(); } catch (e) {} }
+  }
+  function fecharFolha(id){
+    var f = $(id); if (!f || f.hidden) return;
+    f.hidden = true;
+    var v = focoAntes[id]; focoAntes[id] = null;
+    if (v && document.contains(v) && !v.closest("[hidden]")) try { v.focus(); } catch (e) {}
+  }
+  /* teclado do iPhone: a folha sobe junto e o botão de confirmar fica à vista */
+  function ajustarTeclado(){
+    var vv = window.visualViewport; if (!vv) return;
+    var baixo = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.querySelectorAll(".folha-fundo").forEach(function(f){
+      f.style.paddingBottom = baixo > 0 ? baixo + "px" : "";
+      var fo = f.querySelector(".folha"); if (fo) fo.style.maxHeight = baixo > 0 ? Math.max(200, vv.height - 12) + "px" : "";
+    });
+  }
+  /* pergunta com opções numa folha (o único jeito de confirmar algo que não dá para desfazer) */
+  function perguntar(op){
+    fecharFolha("folhaPergunta");
+    var velho = $("folhaPergunta"); if (velho) velho.remove();
+    var fundo = el("div", "folha-fundo"); fundo.id = "folhaPergunta"; fundo.hidden = true;
+    var f = el("div", "folha"); f.setAttribute("role", "dialog"); f.setAttribute("aria-modal", "true"); f.setAttribute("aria-labelledby", "pTitulo");
+    var cab = el("div", "folha-cab"), peg = el("span", "pegador"); peg.setAttribute("aria-hidden", "true");
+    var h = el("h2", null, op.titulo); h.id = "pTitulo"; cab.appendChild(peg); cab.appendChild(h); f.appendChild(cab);
+    if (op.texto) f.appendChild(el("p", "nota", op.texto));
+    var ac = el("div", "folha-acoes");
+    op.opcoes.forEach(function(o){
+      var b = el("button", "btn bloco" + (o.cls ? " " + o.cls : ""), o.rotulo); b.type = "button"; if (o.id) b.id = o.id;
+      b.onclick = function(){ fecharFolha("folhaPergunta"); fundo.remove(); o.fn(); };
+      ac.appendChild(b);
+    });
+    var nao = el("button", "btn sec bloco", op.cancelar || "Cancelar"); nao.type = "button"; nao.id = "pCancelar";
+    nao.onclick = function(){ fecharFolha("folhaPergunta"); fundo.remove(); };
+    ac.appendChild(nao); f.appendChild(ac); fundo.appendChild(f);
+    fundo.addEventListener("click", function(ev){ if (ev.target === fundo){ fecharFolha("folhaPergunta"); fundo.remove(); } });
+    $("folhas").appendChild(fundo);
+    abrirFolha("folhaPergunta");
+  }
+  /* pede um valor numa folha; ok(valor) devolve uma frase de erro ou nada */
+  function pedirValor(op){
+    var velho = $("folhaValor"); if (velho){ fecharFolha("folhaValor"); velho.remove(); }
+    var fundo = el("div", "folha-fundo"); fundo.id = "folhaValor"; fundo.hidden = true;
+    var f = el("div", "folha"); f.setAttribute("role", "dialog"); f.setAttribute("aria-modal", "true"); f.setAttribute("aria-labelledby", "vTitulo");
+    var cab = el("div", "folha-cab"), peg = el("span", "pegador"); peg.setAttribute("aria-hidden", "true");
+    var h = el("h2", null, op.titulo); h.id = "vTitulo";
+    var fe = el("button", "btn sec pequeno", "Fechar"); fe.type = "button";
+    cab.appendChild(peg); cab.appendChild(h); cab.appendChild(fe); f.appendChild(cab);
+    if (op.texto) f.appendChild(el("p", "nota", op.texto));
+    var l = el("label", "campo"); l.appendChild(document.createTextNode(op.rotulo));
+    var w = el("span", "com-pre"), pre = el("span", null, "R$"); pre.setAttribute("aria-hidden", "true");
+    var i = el("input"); i.id = op.id; i.setAttribute("inputmode", "decimal"); i.autocomplete = "off"; i.placeholder = "0,00"; i.value = op.valor || "";
+    w.appendChild(pre); w.appendChild(i); l.appendChild(w); f.appendChild(l);
+    var erro = el("p", "campo-erro"); erro.id = op.id + "Erro"; erro.setAttribute("role", "alert"); erro.hidden = true; f.appendChild(erro);
+    var b = el("button", "btn bloco", op.botao); b.type = "button"; b.id = op.idBotao; f.appendChild(b);
+    function fechar(){ fecharFolha("folhaValor"); fundo.remove(); }
+    function confirmar(){
+      var msg = op.ok(i.value);
+      if (msg){ erro.textContent = msg; erro.hidden = false; i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", erro.id); try { i.focus(); } catch (e) {} return; }
+      fechar();
+    }
+    b.onclick = confirmar; fe.onclick = fechar;
+    i.addEventListener("keydown", function(ev){ if (ev.key === "Enter") confirmar(); });
+    fundo.addEventListener("click", function(ev){ if (ev.target === fundo) fechar(); });
+    fundo.appendChild(f); $("folhas").appendChild(fundo);
+    abrirFolha("folhaValor", i);
+  }
 
   /* ---------- navegação ---------- */
   var TITULOS = { inicio: "Início", contas: "Contas", ajustes: "Ajustes", historico: "Gastos do ciclo" };
+  var volta = "inicio";
   function ir(p){
+    if ((p === "historico" || p === "ajustes") && (pagina === "inicio" || pagina === "contas")) volta = pagina;
     pagina = p;
+    var secundaria = p === "historico" || p === "ajustes";
+    mostrar("btnVoltar", secundaria); mostrar("btnAjustes", p !== "ajustes");
     ["inicio", "contas", "ajustes", "historico"].forEach(function(k){ mostrar("pg-" + k, k === p); });
     document.querySelectorAll("[data-ir]").forEach(function(b){
       if (b.getAttribute("data-ir") === p) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -69,11 +159,13 @@
     mostrar("apres", !feita);
     if (!feita){ mostrar("app", false); mostrar("virada", false); if (TELAS.apres) TELAS.apres(); return; }
     var h = hojeISO();
-    if (M.precisaVirar(S, h) && TELAS.virada){ mostrar("app", false); mostrar("virada", true); TELAS.virada(h); return; }
+    var adiada = S.viradaAdiada && S.viradaAdiada >= h;
+    if (M.precisaVirar(S, h) && !adiada && TELAS.virada){ mostrar("app", false); mostrar("virada", true); TELAS.virada(h); return; }
     mostrar("virada", false); mostrar("app", true);
     var R = M.resumo(S, h);
     $("titulo").textContent = TITULOS[pagina];
-    $("subtitulo").textContent = pagina === "inicio" || pagina === "contas" ? "Salário em " + dataCurta(R.ciclo.proximo) + " · faltam " + dias(R.diasRestantes) : "";
+    $("subtitulo").textContent = pagina === "contas" ? "Salário em " + dataCurta(R.ciclo.proximo) + " · faltam " + dias(R.diasRestantes) : "";
+    mostrar("subtitulo", pagina === "contas");
     var badge = $("badgeAtraso"); badge.textContent = String(R.atrasadas.length); badge.hidden = !R.atrasadas.length;
     if (pagina === "inicio") renderInicio(R, h);
     if (TELAS[pagina]) TELAS[pagina](R, h);
@@ -96,26 +188,35 @@
 
     /* lembrete de cópia */
     var semCopia = S.ultimaCopia ? M.diasEntre(S.ultimaCopia, h) > 35 : (S.criado ? M.diasEntre(S.criado, h) > 7 : false);
-    mostrar("lembreteCopia", semCopia);
+    /* dica de primeiro uso: aparece depois da apresentação e some quando ela toca em Entendi */
+    var dicaNova = S.dicaVista === false;
+    mostrar("lembreteCopia", semCopia && !dicaNova);
+    mostrar("dicaUso", dicaNova);
+    mostrar("dicaSafari", dicaNova && noSafariSoltinho());
+    mostrar("dicaCopia", dicaNova && noSafariSoltinho());
 
     /* herói */
-    var box = $("livre"), falta = R.ritmo === "falta";
+    var box = $("livre"), falta = R.ritmo === "falta", esperando = h >= R.ciclo.proximo;
+    var ate = esperando ? "o salário cair" : dataCurta(R.ciclo.proximo);
     box.className = "cartao heroi" + (falta ? " falta" : R.ritmo === "acima" ? " acima" : "");
-    $("livreRotulo").textContent = falta ? "Faltam até o salário de " + dataCurta(R.ciclo.proximo) : "Livre para gastar até " + dataCurta(R.ciclo.proximo);
+    $("livreRotulo").textContent = (falta ? "Vai faltar até " : "Livre para gastar até ") + ate;
     $("livreValor").textContent = brl(Math.abs(R.livre));
-    $("porDia").textContent = falta ? "As contas e os gastos passaram do dinheiro do ciclo · faltam " + dias(R.diasRestantes)
-      : "cerca de " + brl(R.porDia) + " por dia · faltam " + dias(R.diasRestantes);
-    var base = Math.max(R.base, 0);
+    $("desconta").textContent = (falta ? "Já contando as contas que vencem até lá" : "Já descontadas as contas que vencem até lá") +
+      (R.guardar > 0 ? " e os " + brl(R.guardar) + " que você guarda." : ".");
+    $("porDia").textContent = esperando ? "O salário ainda não caiu." : falta ? "Faltam " + dias(R.diasRestantes) + " para o salário."
+      : "Dá cerca de " + brl(R.porDia) + " por dia · faltam " + dias(R.diasRestantes);
+    var base = Math.max(R.base, 0), pt = Math.min(100, R.fracTempo * 100);
     $("barraFill").style.width = Math.min(100, R.fracGasto * 100).toFixed(1) + "%";
-    $("barraMarca").style.left = Math.min(100, R.fracTempo * 100).toFixed(1) + "%";
-    $("gastouDe").textContent = "gastou " + brl(R.gasto) + " de " + brl(base);
+    $("barraMarca").style.left = pt.toFixed(1) + "%";
+    $("barraMarca").className = "marca-hoje" + (pt < 12 ? " no-inicio" : pt > 88 ? " no-fim" : "");
+    $("gastouDe").textContent = "Gastou " + brl(R.gasto) + " de " + brl(base) + " até agora";
     var rt = $("ritmo");
-    rt.textContent = falta ? "Passou do limite" : R.ritmo === "acima" ? "Acima do ritmo" : "No ritmo";
+    rt.textContent = falta ? "Passou do que tinha" : R.ritmo === "acima" ? "Gastando rápido" : "Tudo certo";
     rt.className = "chip " + (falta ? "late" : R.ritmo === "acima" ? "warn" : "ok");
     var dica = $("dica");
     if (R.ritmo === "acima"){
-      dica.textContent = "Para chegar a " + dataCurta(R.ciclo.proximo) + ", segure em " + brl(R.porDia) + " por dia." +
-        (R.extraParaRitmo > 0 ? " Um extra de " + brl(R.extraParaRitmo) + " te devolve ao ritmo." : "");
+      dica.textContent = "Você está gastando mais rápido que o normal para esta altura do ciclo." +
+        (R.extraParaRitmo > 0 ? " Um extra de " + brl(R.extraParaRitmo) + " te deixa em dia." : "");
       dica.hidden = false;
     } else if (falta){
       var antes = R.contas.filter(function(x){ return x.sit.k !== "paga"; }).map(function(x){ return x.conta.nome; });
@@ -153,7 +254,7 @@
     mostrar("fixasVazio", !itens.length);
 
     /* contas por tipo */
-    var NT = [["casa", "Casa"], ["cartao", "Cartão"], ["parcela", "Parcelas"]], tb = $("tiposBarra"), tl = $("tiposLeg");
+    var NT = [["casa", "Casa"], ["cartao", "Cartões"], ["parcela", "Parcelas"]], tb = $("tiposBarra"), tl = $("tiposLeg");
     tb.textContent = ""; tl.textContent = "";
     var totTipos = NT.reduce(function(s, t){ return s + R.porTipo[t[0]]; }, 0);
     $("tipos").hidden = !(totTipos > 0);
@@ -199,14 +300,14 @@
     var li = el("li", x.sit.k === "paga" ? "paga" : x.sit.k === "atrasada" ? "atrasada" : "");
     var b = el("button", "linha"); b.type = "button";
     b.setAttribute("data-conta", x.conta.id); b.setAttribute("data-venc", x.venc); if (x.conta.pendente) b.setAttribute("data-pendente", "1");
-    var esq = el("span", "esq"), pt = el("span", "ponto t-" + tipoDe(x.conta)); pt.setAttribute("aria-hidden", "true");
+    var tipo = tipoDe(x.conta), orig = x.conta.pendente ? (S.contas || []).filter(function(k){ return k.id === x.conta.id; })[0] || {} : x.conta;
+    var esq = el("span", "esq"), pt = el("span", "ponto t-" + tipo); pt.setAttribute("aria-hidden", "true");
     esq.appendChild(pt); esq.appendChild(el("span", "nome", x.conta.nome));
-    var sub = [];
-    if (x.conta.rec === "parcelada" && x.conta.pTotal) sub.push("Parcela " + x.conta.pAtual + " de " + x.conta.pTotal);
-    if (x.conta.tipo === "cartao") sub.push("Cartão");
+    /* o tipo vem sempre escrito, a cor da bolinha só acompanha */
+    var sub = [tipo === "cartao" ? "Cartão" : tipo === "parcela" ? (orig.pTotal && !x.conta.pendente ? "Parcela " + orig.pAtual + " de " + orig.pTotal : "Parcela") : "Conta da casa"];
     if (x.conta.pendente) sub.push("do ciclo anterior");
-    if (sub.length) esq.appendChild(el("span", "sublinha", sub.join(" · ")));
-    var dir = el("span", "dir"); dir.appendChild(el("span", "val", brl(x.valor))); dir.appendChild(chipDe(x.sit));
+    esq.appendChild(el("span", "sublinha", sub.join(" · ")));
+    var dir = el("span", "dir"); dir.appendChild(el("span", "val", brl(x.valor, true))); dir.appendChild(chipDe(x.sit));
     b.appendChild(esq); b.appendChild(dir); li.appendChild(b);
     return li;
   }
@@ -222,16 +323,22 @@
   function ligar(){
     document.querySelectorAll("[data-ir]").forEach(function(b){ b.addEventListener("click", function(){ ir(b.getAttribute("data-ir")); }); });
     $("btnAjustes").addEventListener("click", function(){ ir("ajustes"); });
+    $("btnVoltar").addEventListener("click", function(){ ir(volta || "inicio"); });
     $("verGastos").addEventListener("click", function(){ ir("historico"); });
+    $("catsVer").addEventListener("click", function(){ ir("historico"); });
+    $("dicaOk").addEventListener("click", function(){ S.dicaVista = true; salvar(); render(); });
     $("btnMais").addEventListener("click", function(){ abrirLancar(null); });
     $("lFechar").addEventListener("click", fecharLancar);
     $("folhaLancar").addEventListener("click", function(ev){
       if (ev.target === $("folhaLancar")) return fecharLancar();
-      var t = ev.target.closest("[data-tipo]"), c = ev.target.closest("[data-cat]");
+      var t = ev.target.closest("[data-tipo]"), c = ev.target.closest("[data-cat]"), q = ev.target.closest("[data-quando]");
       if (t){ L.tipo = t.getAttribute("data-tipo"); atualizarLancar(); }
       if (c){ L.cat = c.getAttribute("data-cat"); atualizarLancar(); }
+      if (q){ L.quando = q.getAttribute("data-quando"); atualizarLancar(); if (L.quando === "outro") try { $("lData").focus(); } catch (e) {} }
     });
     $("lValor").addEventListener("input", atualizarLancar);
+    $("lData").addEventListener("input", atualizarLancar);
+    $("lData").addEventListener("change", atualizarLancar);
     $("lValor").addEventListener("keydown", function(ev){ if (ev.key === "Enter") confirmarLancar(); });
     $("lOk").addEventListener("click", confirmarLancar);
     $("pg-historico").addEventListener("click", cliqueHistorico);
@@ -251,15 +358,23 @@
       var c = S.contas.filter(function(x){ return x.id === A.id; })[0]; fecharAcao(); if (c) abrirConta(c);
     });
     $("mApagar").addEventListener("click", function(){
-      if (!A.confirma){ A.confirma = true; $("mApagar").textContent = "Toque de novo para apagar";
-        clearTimeout(A.t); A.t = setTimeout(function(){ A.confirma = false; $("mApagar").textContent = "Apagar conta"; }, 4000); return; }
-      var id = A.id, pend = A.pendente; fecharAcao();
-      if (pend) S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga); }); else M.apagarConta(S, id);
-      salvar(); render(); toast("Conta apagada");
+      var id = A.id, pend = A.pendente, venc = A.venc, nome = A.nome, paga = A.paga; fecharAcao();
+      function feito(txt, fn){ var antes = M.clone(S); fn(); salvar(); render(); comDesfazer(txt, antes); }
+      if (pend){
+        perguntar({ titulo: "Tirar " + nome + " do ciclo?", texto: "Ela veio do ciclo anterior sem ser paga. Se já resolveu de outro jeito, pode tirar daqui.",
+          opcoes: [{ rotulo: "Tirar do ciclo", cls: "perigo", id: "pTirar", fn: function(){ feito(nome + " saiu do ciclo", function(){ S.pendentes = S.pendentes.filter(function(p){ return !(p.contaId === id && !p.paga); }); }); } }] });
+        return;
+      }
+      perguntar({ titulo: "O que fazer com " + nome + "?", texto: paga ? "Apagar tira a conta de todos os meses. O que você já pagou continua descontado." : "Se a conta só não veio agora, ela some deste ciclo e volta no próximo. Apagar de vez tira de todos os meses.",
+        opcoes: (paga ? [] : [
+          { rotulo: "Não veio este mês", cls: "sec", id: "pPular", fn: function(){ feito(nome + " fica fora deste ciclo", function(){ M.pularVez(S, id, venc); }); } }
+        ]).concat([
+          { rotulo: "Apagar de vez", cls: "perigo", id: "pApagar", fn: function(){ feito("Conta apagada", function(){ M.apagarConta(S, id); }); } }
+        ]) });
     });
-    $("cFechar").addEventListener("click", function(){ $("folhaConta").hidden = true; });
+    $("cFechar").addEventListener("click", function(){ fecharFolha("folhaConta"); });
     $("folhaConta").addEventListener("click", function(ev){
-      if (ev.target === $("folhaConta")) { $("folhaConta").hidden = true; return; }
+      if (ev.target === $("folhaConta")) { fecharFolha("folhaConta"); return; }
       var t = ev.target.closest("[data-ctipo]"), r = ev.target.closest("[data-crec]");
       if (t){ C.tipo = t.getAttribute("data-ctipo"); atualizarConta(); }
       if (r){ C.rec = r.getAttribute("data-crec"); atualizarConta(); }
@@ -269,53 +384,74 @@
     $("pg-ajustes").addEventListener("click", cliqueAjustes);
     $("restaurarArq").addEventListener("change", restaurar);
     document.addEventListener("click", function(ev){ if (ev.target.closest('[data-acao="copia"]')) fazerCopia(); });
-    $("salFechar").addEventListener("click", function(){ $("folhaSalario").hidden = true; });
-    $("folhaSalario").addEventListener("click", function(ev){ if (ev.target === $("folhaSalario")) $("folhaSalario").hidden = true; });
-    document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") document.querySelectorAll(".folha-fundo").forEach(function(f){ f.hidden = true; }); });
+    $("salFechar").addEventListener("click", function(){ fecharFolha("folhaSalario"); });
+    $("folhaSalario").addEventListener("click", function(ev){ if (ev.target === $("folhaSalario")) fecharFolha("folhaSalario"); });
+    document.addEventListener("keydown", function(ev){
+      if (ev.key !== "Escape") return;
+      document.querySelectorAll(".folha-fundo").forEach(function(f){ if (!f.hidden) fecharFolha(f.id); });
+      ["folhaPergunta", "folhaValor"].forEach(function(id){ var f = $(id); if (f) f.remove(); });
+    });
     document.addEventListener("visibilitychange", function(){ if (!document.hidden) render(); });
+    /* segurar o aviso pausa o tempo dele */
+    var t = $("toast");
+    t.addEventListener("pointerdown", function(){ clearTimeout(toastT); });
+    t.addEventListener("pointerup", function(){ armarToast(toastMs); });
+    t.addEventListener("pointercancel", function(){ armarToast(toastMs); });
+    if (window.visualViewport){ window.visualViewport.addEventListener("resize", ajustarTeclado); window.visualViewport.addEventListener("scroll", ajustarTeclado); }
   }
 
   /* ---------- lançar gasto ou extra ---------- */
-  var L = { tipo: "gasto", cat: "mercado", editando: null };
+  var L = { tipo: "gasto", cat: "mercado", editando: null, quando: "hoje" };
   var NOME_CAT = { mercado: "Mercado", transporte: "Transporte", casa: "Casa", outros: "Outros" };
   function pressionar(sel, attr, val){ document.querySelectorAll(sel).forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute(attr) === val)); }); }
   function abrirLancar(lanc){
+    var h = hojeISO(), ontem = M.somaDias(h, -1);
     L.editando = lanc ? lanc.id : null;
     L.tipo = lanc ? lanc.tipo : "gasto"; L.cat = lanc && lanc.cat ? lanc.cat : "mercado";
+    L.quando = !lanc || lanc.data === h ? "hoje" : lanc.data === ontem ? "ontem" : "outro";
+    $("lData").value = lanc ? lanc.data : h; $("lData").max = h;
     $("lValor").value = lanc ? String(lanc.valor).replace(".", ",") : "";
     $("lDesc").value = lanc ? lanc.desc || "" : "";
     $("lTitulo").textContent = lanc ? "Editar lançamento" : "Lançar";
     $("lTipo").hidden = !!lanc;
-    $("folhaLancar").hidden = false; atualizarLancar();
-    try { $("lValor").focus(); } catch (e) {}
+    atualizarLancar();
+    abrirFolha("folhaLancar", "lValor");
   }
-  function fecharLancar(){ $("folhaLancar").hidden = true; }
+  function fecharLancar(){ fecharFolha("folhaLancar"); }
+  function dataDoLanc(){
+    var h = hojeISO();
+    return L.quando === "ontem" ? M.somaDias(h, -1) : L.quando === "outro" ? ($("lData").value || "") : h;
+  }
   function atualizarLancar(){
-    pressionar("[data-tipo]", "data-tipo", L.tipo); pressionar("[data-cat]", "data-cat", L.cat);
-    $("lCats").hidden = L.tipo !== "gasto"; $("lDescW").hidden = L.tipo !== "extra";
-    var v = M.lerValor($("lValor").value), ok = v > 0;
+    pressionar("[data-tipo]", "data-tipo", L.tipo); pressionar("[data-cat]", "data-cat", L.cat); pressionar("[data-quando]", "data-quando", L.quando);
+    $("lCats").hidden = L.tipo !== "gasto"; $("lDescW").hidden = L.tipo !== "extra"; $("lDataW").hidden = L.quando !== "outro";
+    $("lDataW").firstChild.textContent = L.tipo === "gasto" ? "Dia do gasto" : "Dia em que recebeu";
+    var h = hojeISO(), v = M.lerValor($("lValor").value), d = dataDoLanc(), dataOk = /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= h, ok = v > 0 && dataOk;
     $("lOk").disabled = !ok; $("lOk").textContent = L.editando ? "Salvar" : L.tipo === "gasto" ? "Lançar gasto" : "Lançar extra";
-    if (!ok){ $("lPrevia").textContent = ""; return; }
-    var h = hojeISO(), antes = M.resumo(S, h).livre, velho = 0;
-    if (L.editando){ S.lanc.forEach(function(l){ if (l.id === L.editando) velho = l.tipo === "gasto" ? -l.valor : l.valor; }); }
+    if (!dataOk){ $("lPrevia").textContent = d > h ? "Escolha um dia até hoje." : ""; return; }
+    if (!(v > 0)){ $("lPrevia").textContent = ""; return; }
+    var R = M.resumo(S, h);
+    if (d < R.ciclo.inicio){ $("lPrevia").textContent = "Esse dia é do ciclo passado, então não muda o livre de agora."; return; }
+    var antes = R.livre, velho = 0;
+    if (L.editando){ S.lanc.forEach(function(l){ if (l.id === L.editando && l.data >= R.ciclo.inicio) velho = l.tipo === "gasto" ? -l.valor : l.valor; }); }
     var depois = antes - velho + (L.tipo === "gasto" ? -v : v);
-    $("lPrevia").textContent = (depois < 0 ? "Passa do limite em " + brl(-depois) : "Livre passa para " + brl(depois));
+    $("lPrevia").textContent = (depois < 0 ? "Passa do que você tem em " + brl(-depois, true) : "Livre passa para " + brl(depois, true));
   }
   function confirmarLancar(){
-    var v = M.lerValor($("lValor").value); if (!(v > 0)) return;
-    var h = hojeISO(), dados = { tipo: L.tipo, valor: v, cat: L.cat, desc: $("lDesc").value.trim() };
-    if (L.editando){ M.editarLanc(S, L.editando, { valor: v, cat: L.tipo === "gasto" ? L.cat : null, desc: dados.desc }); salvar(); fecharLancar(); render(); toast("Lançamento salvo"); return; }
+    if ($("lOk").disabled) return;
+    var v = M.lerValor($("lValor").value);
+    var h = hojeISO(), dados = { tipo: L.tipo, valor: v, cat: L.cat, desc: $("lDesc").value.trim(), data: dataDoLanc() };
+    if (L.editando){ M.editarLanc(S, L.editando, { valor: v, cat: L.tipo === "gasto" ? L.cat : null, desc: dados.desc, data: dados.data }); salvar(); fecharLancar(); render(); toast("Lançamento salvo"); return; }
     var id = M.lancar(S, dados, h); salvar(); fecharLancar(); render();
-    toast("Lançado", { rotulo: "Desfazer", fn: function(){ M.apagarLanc(S, id); salvar(); render(); } });
+    toast(L.tipo === "gasto" ? "Gasto lançado" : "Extra lançado", { rotulo: "Desfazer", fn: function(){ M.apagarLanc(S, id); salvar(); render(); } });
   }
 
   /* ---------- histórico do ciclo ---------- */
-  var confirmaApagar = null;
   TELAS.historico = function(R){
     var pg = $("pg-historico"); pg.textContent = "";
     var card = el("section", "cartao");
     var cab = el("div", "cab"); cab.appendChild(el("h2", null, "Desde " + dataCurta(R.ciclo.inicio)));
-    cab.appendChild(el("p", "cab-dir", "gastos " + brl(R.gasto) + (R.extras ? " · extras +" + brl(R.extras) : "")));
+    cab.appendChild(el("p", "cab-dir", "gastos " + brl(R.gasto, true) + (R.extras ? " · extras +" + brl(R.extras, true) : "")));
     card.appendChild(cab);
     var ul = el("ul", "lista hist"); ul.id = "histLista";
     var lista = R.lanc.slice().sort(function(a, b){ return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
@@ -326,22 +462,20 @@
       esq.appendChild(el("span", "sublinha", dataCurta(l.data) + (l.tipo === "extra" ? " · extra" : l.tipo === "ajuste" ? " · ajuste" : l.desc ? " · " + l.desc : "")));
       var dir = el("span", "dir");
       var sinal = l.tipo === "gasto" ? -l.valor : l.valor;
-      dir.appendChild(el("span", "val" + (sinal > 0 ? " extra" : ""), (sinal > 0 ? "+" : "−") + brl(Math.abs(sinal))));
+      dir.appendChild(el("span", "val" + (sinal > 0 ? " extra" : ""), (sinal > 0 ? "+" : "−") + brl(Math.abs(sinal), true)));
       var ac = el("span", "acoes");
       if (l.tipo !== "ajuste"){ var be = el("button", "link", "Editar"); be.type = "button"; be.setAttribute("data-editar", l.id); ac.appendChild(be); }
-      var ba = el("button", "link", confirmaApagar === l.id ? "Toque de novo para apagar" : "Apagar"); ba.type = "button"; ba.setAttribute("data-apagar", l.id); ac.appendChild(ba);
+      var ba = el("button", "link", "Apagar"); ba.type = "button"; ba.setAttribute("data-apagar", l.id); ac.appendChild(ba);
       dir.appendChild(ac); li.appendChild(esq); li.appendChild(dir); ul.appendChild(li);
     });
     card.appendChild(ul);
-    if (!lista.length) card.appendChild(el("p", "vazio", "Nenhum gasto lançado neste ciclo. Use o botão + para lançar."));
+    if (!lista.length) card.appendChild(el("p", "vazio", "Nenhum gasto lançado neste ciclo. Use o botão Lançar, embaixo."));
     pg.appendChild(card);
   };
   function cliqueHistorico(ev){
     var a = ev.target.closest("[data-apagar]"), e = ev.target.closest("[data-editar]");
     if (a){
-      var id = a.getAttribute("data-apagar");
-      if (confirmaApagar !== id){ confirmaApagar = id; render(); setTimeout(function(){ if (confirmaApagar === id){ confirmaApagar = null; render(); } }, 4000); return; }
-      confirmaApagar = null; M.apagarLanc(S, id); salvar(); render(); toast("Lançamento apagado");
+      var antes = M.clone(S); M.apagarLanc(S, a.getAttribute("data-apagar")); salvar(); render(); comDesfazer("Lançamento apagado", antes);
     } else if (e){
       var l = S.lanc.filter(function(x){ return x.id === e.getAttribute("data-editar"); })[0]; if (l) abrirLancar(l);
     }
@@ -362,26 +496,26 @@
     }
     pg.appendChild(bloco("A pagar", "aPagarTotal", "aPagarLista", abertas, "Tudo pago neste ciclo."));
     pg.appendChild(bloco("Pagas", "pagasTotal", "pagasLista", pagas, "Nenhuma conta paga ainda."));
-    var nova = el("button", "btn sec bloco", "+ Nova conta"); nova.type = "button"; nova.id = "novaConta"; pg.appendChild(nova);
-    pg.appendChild(el("p", "nota centro", "Toque numa conta para marcar como paga, editar ou apagar. Contas que vencem depois de " + dataCurta(R.ciclo.fim) + " ficam para o próximo ciclo."));
+    var nova = el("button", "btn sec bloco", "Nova conta"); nova.type = "button"; nova.id = "novaConta"; pg.appendChild(nova);
+    pg.appendChild(el("p", "nota centro", "Toque numa conta para marcar como paga, editar, apagar ou dizer que não veio este mês. Contas que vencem depois de " + dataCurta(R.ciclo.fim) + " ficam para o próximo ciclo."));
   };
 
   /* menu de ação da conta */
-  var A = { id: null, pendente: false, venc: null, confirma: false, t: null };
+  var A = { id: null, pendente: false, venc: null, nome: "" };
   function abrirAcao(id, pendente, venc){
     var h = hojeISO(), R = M.resumo(S, h);
     var x = (pendente ? R.pendentes : R.contas).filter(function(y){ return y.conta.id === id && (!venc || y.venc === venc); })[0]; if (!x) return;
-    A = { id: id, pendente: pendente, venc: x.venc, confirma: false, t: null };
-    $("mTitulo").textContent = x.conta.nome + " · " + brl(x.valor);
+    A = { id: id, pendente: pendente, venc: x.venc, nome: x.conta.nome };
+    $("mTitulo").textContent = x.conta.nome + " · " + brl(x.valor, true);
     $("mSub").textContent = x.sit.texto + (pendente ? " · do ciclo anterior" : " · vence " + dataCurta(x.venc));
-    var paga = x.sit.k === "paga";
-    $("mPagar").textContent = paga ? "Desmarcar pagamento" : "Paguei " + brl(x.valor);
+    var paga = x.sit.k === "paga"; A.paga = paga;
+    $("mPagar").textContent = paga ? "Desmarcar pagamento" : "Paguei " + brl(x.valor, true);
     $("mPagar").className = paga ? "btn sec bloco" : "btn ok bloco";
     $("mPagar").setAttribute("data-paga", paga ? "1" : "");
-    $("mEditar").hidden = pendente; $("mApagar").textContent = "Apagar conta";
-    $("folhaAcao").hidden = false;
+    $("mEditar").hidden = pendente; $("mApagar").textContent = pendente ? "Tirar do ciclo" : paga ? "Apagar" : "Apagar ou pular";
+    abrirFolha("folhaAcao", "mPagar");
   }
-  function fecharAcao(){ $("folhaAcao").hidden = true; clearTimeout(A.t); }
+  function fecharAcao(){ fecharFolha("folhaAcao"); }
 
   /* formulário de conta */
   var C = { id: null, tipo: "casa", rec: "mensal" };
@@ -394,7 +528,7 @@
     $("cPAtual").value = conta && conta.pAtual ? String(conta.pAtual) : "";
     $("cPTotal").value = conta && conta.pTotal ? String(conta.pTotal) : "";
     $("cLimite").value = conta && conta.limite ? String(conta.limite).replace(".", ",") : "";
-    $("folhaConta").hidden = false; atualizarConta();
+    atualizarConta(); abrirFolha("folhaConta", "cNome");
   }
   function atualizarConta(){
     pressionar("[data-ctipo]", "data-ctipo", C.tipo); pressionar("[data-crec]", "data-crec", C.rec);
@@ -409,7 +543,7 @@
       rec: C.tipo === "parcela" ? "parcelada" : C.rec };
     if (C.tipo === "parcela"){ d.pAtual = $("cPAtual").value || "1"; d.pTotal = $("cPTotal").value || "1"; }
     if (C.tipo === "cartao") d.limite = $("cLimite").value;
-    M.salvarConta(S, d); salvar(); $("folhaConta").hidden = true; render(); toast(C.id ? "Conta salva" : "Conta adicionada");
+    M.salvarConta(S, d); salvar(); fecharFolha("folhaConta"); render(); toast(C.id ? "Conta salva" : "Conta adicionada");
   }
 
   /* ---------- apresentação (8 telas) ---------- */
@@ -419,12 +553,11 @@
     var a = S.apresentacao; a.rascunho = a.rascunho || {};
     var r = a.rascunho;
     r.casa = r.casa || {}; r.outras = r.outras || []; r.cartoes = r.cartoes || [{}]; r.parcelas = r.parcelas || [{}];
-    r.vezes = r.vezes || 1; r.pagamentos = r.pagamentos || [{ valor: "", modo: "util", dia: "5" }]; r.jaPagas = r.jaPagas || [];
+    r.vezes = r.vezes || 1; r.pagamentos = r.pagamentos || [{ valor: "", modo: "", dia: "" }]; r.jaPagas = r.jaPagas || [];
     return r;
   }
   function vazio(o, campos){ return campos.every(function(k){ return !String(o[k] || "").trim(); }); }
   function diaOk(v){ var n = Math.round(M.lerValor(v)); return n >= 1 && n <= 31; }
-  function itemOk(o, comNome){ return (!comNome || String(o.nome || "").trim()) && M.lerValor(o.valor) > 0 && diaOk(o.dia); }
   function paraMotor(r){
     var casa = [];
     CASA.forEach(function(c){ var x = r.casa[c[0]]; if (x && x.on) casa.push({ nome: c[1], valor: x.valor, dia: x.dia }); });
@@ -473,21 +606,27 @@
     if (n === 5) r.pagamentos.slice(0, r.vezes).forEach(function(p, i){
       var qual = r.vezes > 1 ? (i === 0 ? "do primeiro pagamento" : "do segundo pagamento") : "do salário";
       if (!(M.lerValor(p.valor) > 0)) falta("pag-" + i + "-valor", "Falta o valor " + qual + ".");
-      if (!diaOk(p.dia)) falta("pag-" + i + "-dia", p.modo === "util" ? "Falta qual dia útil o salário cai." : "Falta o dia em que o salário cai (de 1 a 31).");
+      if (p.modo !== "util" && p.modo !== "fixo") falta("pag-" + i + "-modo", "Escolha se " + (r.vezes > 1 ? (i === 0 ? "o primeiro pagamento" : "o segundo pagamento") : "o salário") + " cai em dia útil ou em dia fixo.");
+      else if (!diaOk(p.dia)) falta("pag-" + i + "-dia", p.modo === "util" ? "Falta qual dia útil o salário cai." : "Falta o dia em que o salário cai (de 1 a 31).");
     });
     if (n === 7 && !M.temNumero(r.saldo)) falta("aSaldo", "Digite o saldo de hoje. Pode ser 0.");
     return f;
   }
   function telaValida(n, r){ return !faltas(n, r).length; }
-  /* mostra a primeira coisa que falta; com levar=true também põe o cursor no campo */
+  /* mostra a primeira coisa que falta, embaixo do campo e no pé; com levar=true também põe o cursor no campo */
   function mostrarFalta(levar){
     var box = $("aErro"); if (!box) return;
     var f = faltas(S.apresentacao.tela, rasc());
-    document.querySelectorAll("#apres [aria-invalid]").forEach(function(i){ i.removeAttribute("aria-invalid"); });
+    document.querySelectorAll("#apres [aria-invalid]").forEach(function(i){ i.removeAttribute("aria-invalid"); i.removeAttribute("aria-describedby"); });
+    document.querySelectorAll("#apres .campo-erro").forEach(function(x){ x.remove(); });
     box.hidden = !f.length; box.textContent = f.length ? f[0].msg : "";
     if (!f.length) return;
     var campo = $(f[0].id); if (!campo) return;
     campo.setAttribute("aria-invalid", "true");
+    /* embaixo do par de campos (não dentro da grade, que desalinharia os dois) */
+    var junto = campo.closest(".dois") || campo.closest("label") || campo.closest(".seg") || campo;
+    var sob = el("p", "campo-erro", f[0].msg); sob.id = "aErroCampo"; junto.insertAdjacentElement("afterend", sob);
+    campo.setAttribute("aria-describedby", "aErroCampo");
     if (levar){ try { campo.focus(); } catch (e) {} }
   }
   function campo(rotulo, id, valor, op){
@@ -496,40 +635,47 @@
     var i = el("input"); i.id = id; i.value = valor == null ? "" : valor; i.autocomplete = "off";
     i.setAttribute("inputmode", op.modo || "decimal"); if (op.ph) i.placeholder = op.ph;
     i.addEventListener("input", function(){ op.set(i.value); salvar(); atualizarPe(); });
-    l.appendChild(i); return l;
+    if (op.pre){ var w = el("span", "com-pre"), s = el("span", null, op.pre); s.setAttribute("aria-hidden", "true"); w.appendChild(s); w.appendChild(i); l.appendChild(w); }
+    else l.appendChild(i);
+    return l;
   }
   function atualizarPe(){
     var n = S.apresentacao.tela, e = $("aErro"); if (e && !e.hidden) mostrarFalta(false);
     if (n === 8) resumoApres();
   }
   function irTela(n){ S.apresentacao.tela = n; salvar(); TELAS.apres(); try { window.scrollTo(0, 0); } catch (e) {} }
+  /* refaz a tela e devolve o foco ao mesmo botão (o leitor de tela não se perde) */
+  function refazer(sel){ TELAS.apres(); var b = sel && document.querySelector(sel); if (b) try { b.focus(); } catch (e) {} }
 
   TELAS.apres = function(){
     var box = $("apres"), n = S.apresentacao.tela || 1, r = rasc();
     box.setAttribute("data-tela", String(n)); box.textContent = "";
     var topo = el("div", "apres-topo");
-    var volta = el("button", "btn-icone", "‹"); volta.type = "button"; volta.id = "aVoltar"; volta.setAttribute("aria-label", "Voltar");
+    var volta = comIcone(el("button", "btn-icone"), "voltar"); volta.type = "button"; volta.id = "aVoltar"; volta.setAttribute("aria-label", "Voltar");
     var trilho = el("div", "prog"); var fill = el("i"); fill.id = "aProg"; fill.style.width = Math.round((n - 1) / 7 * 100) + "%"; trilho.appendChild(fill);
+    trilho.setAttribute("role", "progressbar"); trilho.setAttribute("aria-label", "Passo " + (n - 1) + " de 7"); trilho.setAttribute("aria-valuemin", "0"); trilho.setAttribute("aria-valuemax", "7"); trilho.setAttribute("aria-valuenow", String(n - 1));
     topo.appendChild(volta); topo.appendChild(trilho); topo.appendChild(el("span", "passo", (n - 1) + "/7"));
     topo.hidden = n === 1; box.appendChild(topo);
     var corpo = el("div", "apres-corpo"); box.appendChild(corpo);
     var pe = el("div", "apres-pe");
-    var seguir = el("button", "btn bloco", n === 8 ? "Abrir meu painel" : "Continuar"); seguir.type = "button"; seguir.id = n === 8 ? "aAbrir" : "aSeguir";
+    var deVolta = r.voltar8 && n < 8;
+    var seguir = el("button", "btn bloco", n === 8 ? "Abrir meu painel" : deVolta ? "Voltar ao resumo" : "Continuar"); seguir.type = "button"; seguir.id = n === 8 ? "aAbrir" : "aSeguir";
     var aviso = el("p", "apres-erro"); aviso.id = "aErro"; aviso.setAttribute("role", "alert"); aviso.hidden = true;
     pe.appendChild(aviso); pe.appendChild(seguir);
     var pular = { 3: "Não uso cartão", 4: "Não tenho parcelas", 6: "Agora não" }[n];
     if (pular){ var pb = el("button", "link", pular); pb.type = "button"; pb.id = "aPular"; pe.appendChild(pb); }
     pe.hidden = n === 1; box.appendChild(pe);
-    volta.onclick = function(){ irTela(Math.max(1, n - 1)); };
+    function proxima(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(n + 1); }
+    volta.onclick = function(){ if (deVolta){ r.voltar8 = false; irTela(8); } else irTela(Math.max(1, n - 1)); };
     if (pular) pb.onclick = function(){
       if (n === 3){ r.semCartao = true; } if (n === 4){ r.semParcela = true; } if (n === 6){ r.guardar = ""; }
-      irTela(n + 1);
+      proxima();
     };
     seguir.onclick = function(){
       if (!telaValida(n, r)){ mostrarFalta(true); return; }
       if (n === 3) r.semCartao = false; if (n === 4) r.semParcela = false;
-      if (n === 8){ M.concluirApresentacao(S, paraMotor(r), hojeISO()); salvar(); pagina = "inicio"; ir("inicio"); toast("Pronto! Este é o seu painel."); return; }
-      irTela(n + 1);
+      if (n === 8){ M.concluirApresentacao(S, paraMotor(r), hojeISO()); S.dicaVista = false; salvar(); pagina = "inicio"; ir("inicio"); toast("Pronto! Este é o seu painel."); return; }
+      proxima();
     };
     ({ 1: tela1, 2: tela2, 3: tela3, 4: tela4, 5: tela5, 6: tela6, 7: tela7, 8: tela8 })[n](corpo, r);
     atualizarPe();
@@ -537,21 +683,31 @@
   function titulo(corpo, t, s){ corpo.appendChild(el("h1", "apres-h", t)); if (s) corpo.appendChild(el("p", "apres-s", s)); }
 
   function tela1(c){
-    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
-    var inst = el("div", "instalar"); inst.id = "aInstalar"; inst.hidden = !ios || instalarVisto;
+    var inst = el("div", "instalar"); inst.id = "aInstalar"; inst.hidden = !noSafariSoltinho() || instalarVisto;
     inst.appendChild(el("h1", "apres-h", "Primeiro, coloque o painel na Tela de Início"));
     var ol = el("ol", "passos");
     ["Toque no botão Compartilhar do Safari (o quadrado com a seta para cima).", "Role e escolha “Adicionar à Tela de Início”.", "Toque em Adicionar. Depois abra o Painel Casa pelo ícone novo."]
       .forEach(function(t){ ol.appendChild(el("li", null, t)); });
     inst.appendChild(ol);
     inst.appendChild(el("p", "apres-s", "Assim ele funciona sem internet e seus dados ficam guardados no iPhone."));
+    var at = el("p", "atencao"); at.id = "aAtencaoSafari";
+    at.textContent = "Atenção: o que você preencher aqui no Safari não aparece no ícone da Tela de Início. E o iPhone pode apagar os dados do Safari depois de uns dias sem uso.";
+    inst.appendChild(at);
     var seg = el("button", "link", "Continuar no Safari mesmo assim"); seg.type = "button"; seg.id = "aInstalarSeguir";
     seg.onclick = function(){ instalarVisto = true; TELAS.apres(); };
     inst.appendChild(seg); c.appendChild(inst);
     var bv = el("div", "boas-vindas"); bv.hidden = !inst.hidden;
+    var marca = el("p", "marca-app"), img = el("img"); img.src = "icone-180.png"; img.alt = ""; marca.appendChild(img); marca.appendChild(document.createTextNode("Painel Casa"));
+    bv.appendChild(marca);
     bv.appendChild(el("h1", "apres-h grande", "Vamos organizar as contas da casa"));
     bv.appendChild(el("p", "apres-s", "Leva uns 5 minutos. Tenha à mão as contas de água e luz e o app do banco."));
-    bv.appendChild(el("p", "apres-s", "No fim você vê quanto pode gastar até o próximo salário, sem atrasar nenhuma conta."));
+    var am = el("div", "amostra"); am.setAttribute("role", "img");
+    am.setAttribute("aria-label", "Exemplo do que você vai ver: livre para gastar até o salário, R$ 1.240, cerca de R$ 48 por dia.");
+    am.appendChild(el("p", "rotulo", "Livre para gastar até 5/jan"));
+    am.appendChild(el("p", "valor-grande", brl(1240)));
+    am.appendChild(el("p", "nota", "Já descontadas as contas que vencem até lá."));
+    bv.appendChild(am);
+    bv.appendChild(el("p", "amostra-leg", "No fim você vê o seu número: quanto pode gastar até o próximo salário, sem atrasar nenhuma conta."));
     var com = el("button", "btn bloco", "Começar"); com.type = "button"; com.id = "aComecar"; com.onclick = function(){ irTela(2); };
     var res = el("button", "link", "Já tenho uma cópia · restaurar"); res.type = "button"; res.id = "aRestaurar";
     res.onclick = function(){ var f = $("restaurarArq"); if (f) f.click(); };
@@ -559,19 +715,20 @@
     c.appendChild(bv);
   }
   function tela2(c, r){
-    titulo(c, "Contas da casa", "Marque as que você paga. Depois informe o valor médio e o dia em que vence.");
+    titulo(c, "Contas da casa", "Marque todas as que você paga. Depois informe o valor médio e o dia em que cada uma vence.");
     var ul = el("div", "itens");
     CASA.forEach(function(k){
       var x = r.casa[k[0]] || {}, on = !!x.on;
       var it = el("div", "item" + (on ? " on" : ""));
       var b = el("button", "item-tog"); b.type = "button"; b.setAttribute("data-casa", k[0]); b.setAttribute("aria-pressed", String(on));
-      b.appendChild(el("span", "marca", on ? "✓" : "")); b.appendChild(el("span", "item-nome", k[1]));
-      b.onclick = function(){ var y = r.casa[k[0]] = r.casa[k[0]] || {}; y.on = !y.on; salvar(); TELAS.apres(); if (y.on) try { $("casa-" + k[0] + "-valor").focus(); } catch (e) {} };
+      var mc = el("span", "marca"); if (on) comIcone(mc, "check");
+      b.appendChild(mc); b.appendChild(el("span", "item-nome", k[1]));
+      b.onclick = function(){ var y = r.casa[k[0]] = r.casa[k[0]] || {}; y.on = !y.on; salvar(); refazer('[data-casa="' + k[0] + '"]'); };
       it.appendChild(b);
       if (on){
         var d = el("div", "dois");
-        d.appendChild(campo("Valor médio", "casa-" + k[0] + "-valor", x.valor, { ph: "0,00", set: function(v){ x.valor = v; } }));
-        d.appendChild(campo("Vence no dia", "casa-" + k[0] + "-dia", x.dia, { modo: "numeric", ph: "10", set: function(v){ x.dia = v; } }));
+        d.appendChild(campo("Valor médio", "casa-" + k[0] + "-valor", x.valor, { ph: "0,00", pre: "R$", set: function(v){ x.valor = v; } }));
+        d.appendChild(campo("Vence no dia", "casa-" + k[0] + "-dia", x.dia, { modo: "numeric", ph: "ex.: 10", set: function(v){ x.dia = v; } }));
         it.appendChild(d);
       }
       ul.appendChild(it);
@@ -580,13 +737,13 @@
       var it = el("div", "item on");
       it.appendChild(campo("Nome da conta", "outra-" + i + "-nome", o.nome, { modo: "text", ph: "Ex.: escola", set: function(v){ o.nome = v; } }));
       var d = el("div", "dois");
-      d.appendChild(campo("Valor médio", "outra-" + i + "-valor", o.valor, { ph: "0,00", set: function(v){ o.valor = v; } }));
-      d.appendChild(campo("Vence no dia", "outra-" + i + "-dia", o.dia, { modo: "numeric", ph: "10", set: function(v){ o.dia = v; } }));
+      d.appendChild(campo("Valor médio", "outra-" + i + "-valor", o.valor, { ph: "0,00", pre: "R$", set: function(v){ o.valor = v; } }));
+      d.appendChild(campo("Vence no dia", "outra-" + i + "-dia", o.dia, { modo: "numeric", ph: "ex.: 10", set: function(v){ o.dia = v; } }));
       it.appendChild(d); ul.appendChild(it);
     });
     c.appendChild(ul);
     var mais = el("button", "link", "+ Outra conta"); mais.type = "button"; mais.id = "aOutraConta";
-    mais.onclick = function(){ r.outras.push({}); salvar(); TELAS.apres(); }; c.appendChild(mais);
+    mais.onclick = function(){ r.outras.push({}); salvar(); refazer("#outra-" + (r.outras.length - 1) + "-nome"); }; c.appendChild(mais);
   }
   function repetivel(c, lista, prefixo, campos, rotuloMais, idMais){
     lista.forEach(function(o, i){
@@ -594,56 +751,57 @@
       if (lista.length > 1) it.appendChild(el("p", "item-num", (i + 1) + "º"));
       campos.forEach(function(linha){
         var alvo = it; if (linha.length > 1){ alvo = el("div", "dois"); it.appendChild(alvo); }
-        linha.forEach(function(f){ alvo.appendChild(campo(f[1], prefixo + "-" + i + "-" + f[0], o[f[2]], { modo: f[3] || "decimal", ph: f[4], set: function(v){ o[f[2]] = v; } })); });
+        linha.forEach(function(f){ alvo.appendChild(campo(f[1], prefixo + "-" + i + "-" + f[0], o[f[2]], { modo: f[3] || "decimal", ph: f[4], pre: f[5], set: function(v){ o[f[2]] = v; } })); });
       });
       c.appendChild(it);
     });
     var mais = el("button", "link", rotuloMais); mais.type = "button"; mais.id = idMais;
-    mais.onclick = function(){ lista.push({}); salvar(); TELAS.apres(); }; c.appendChild(mais);
+    mais.onclick = function(){ lista.push({}); salvar(); refazer("#" + prefixo + "-" + (lista.length - 1) + "-nome"); }; c.appendChild(mais);
   }
   function tela3(c, r){
     titulo(c, "Cartões de crédito", "Um por vez. Use o valor da fatura deste mês, que aparece no app do cartão.");
-    repetivel(c, r.cartoes, "cartao", [[["nome", "Qual cartão", "nome", "text", "Ex.: Nubank"]], [["valor", "Fatura deste mês", "valor", "decimal", "0,00"], ["dia", "Vence no dia", "dia", "numeric", "10"]], [["limite", "Limite (opcional)", "limite", "decimal", "0,00"]]], "+ Outro cartão", "aMaisCartao");
+    repetivel(c, r.cartoes, "cartao", [[["nome", "Qual cartão", "nome", "text", "Ex.: Nubank"]], [["valor", "Fatura deste mês", "valor", "decimal", "0,00", "R$"], ["dia", "Vence no dia", "dia", "numeric", "ex.: 10"]], [["limite", "Limite (opcional)", "limite", "decimal", "0,00", "R$"]]], "+ Outro cartão", "aMaisCartao");
   }
   function tela4(c, r){
     titulo(c, "Parcelas", "Carnês e compras parceladas fora do cartão.");
-    repetivel(c, r.parcelas, "parcela", [[["nome", "O que é", "nome", "text", "Ex.: geladeira"]], [["valor", "Valor da parcela", "valor", "decimal", "0,00"], ["dia", "Vence no dia", "dia", "numeric", "25"]], [["atual", "Parcela atual", "pAtual", "numeric", "4"], ["total", "De quantas", "pTotal", "numeric", "10"]]], "+ Outra parcela", "aMaisParcela");
+    repetivel(c, r.parcelas, "parcela", [[["nome", "O que é", "nome", "text", "Ex.: geladeira"]], [["valor", "Valor da parcela", "valor", "decimal", "0,00", "R$"], ["dia", "Vence no dia", "dia", "numeric", "ex.: 25"]], [["atual", "Parcela atual", "pAtual", "numeric", "ex.: 4"], ["total", "De quantas", "pTotal", "numeric", "ex.: 10"]]], "+ Outra parcela", "aMaisParcela");
   }
   function tela5(c, r){
     titulo(c, "Seu salário", "Quanto cai na conta, já com os descontos.");
-    var seg = el("div", "seg"); seg.setAttribute("role", "group");
+    var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Quantas vezes recebe");
     [[1, "Uma vez no mês"], [2, "Duas vezes"]].forEach(function(v){
       var b = el("button", null, v[1]); b.type = "button"; b.setAttribute("data-vezes", String(v[0])); b.setAttribute("aria-pressed", String(r.vezes === v[0]));
-      b.onclick = function(){ r.vezes = v[0]; while (r.pagamentos.length < r.vezes) r.pagamentos.push({ valor: "", modo: "fixo", dia: "20" }); salvar(); TELAS.apres(); };
+      b.onclick = function(){ r.vezes = v[0]; while (r.pagamentos.length < r.vezes) r.pagamentos.push({ valor: "", modo: "", dia: "" }); salvar(); refazer('[data-vezes="' + v[0] + '"]'); };
       seg.appendChild(b);
     });
     c.appendChild(seg);
     r.pagamentos.slice(0, r.vezes).forEach(function(p, i){
       var it = el("div", "item on");
       if (r.vezes > 1) it.appendChild(el("p", "item-num", i === 0 ? "Primeiro pagamento" : "Segundo pagamento"));
-      it.appendChild(campo("Valor que cai", "pag-" + i + "-valor", p.valor, { ph: "0,00", set: function(v){ p.valor = v; } }));
-      var s2 = el("div", "seg"); s2.setAttribute("role", "group");
-      [["util", "Dia útil"], ["fixo", "Dia fixo"]].forEach(function(m){
+      it.appendChild(campo("Valor que cai", "pag-" + i + "-valor", p.valor, { ph: "0,00", pre: "R$", set: function(v){ p.valor = v; } }));
+      var s2 = el("div", "seg"); s2.setAttribute("role", "group"); s2.setAttribute("aria-label", "Como o dia é contado");
+      [["util", "Dia útil"], ["fixo", "Dia fixo"]].forEach(function(m, j){
         var b = el("button", null, m[1]); b.type = "button"; b.setAttribute("data-pag", String(i)); b.setAttribute("data-modo", m[0]); b.setAttribute("aria-pressed", String(p.modo === m[0]));
-        b.onclick = function(){ p.modo = m[0]; salvar(); TELAS.apres(); }; s2.appendChild(b);
+        if (j === 0) b.id = "pag-" + i + "-modo";
+        b.onclick = function(){ p.modo = m[0]; salvar(); refazer('[data-pag="' + i + '"][data-modo="' + m[0] + '"]'); }; s2.appendChild(b);
       });
       it.appendChild(s2);
-      it.appendChild(campo(p.modo === "util" ? "Qual dia útil (ex.: 5 = 5º dia útil)" : "Dia do mês", "pag-" + i + "-dia", p.dia, { modo: "numeric", ph: "5", set: function(v){ p.dia = v; } }));
+      if (p.modo === "util" || p.modo === "fixo")
+        it.appendChild(campo(p.modo === "util" ? "Qual dia útil (5 = 5º dia útil)" : "Dia do mês", "pag-" + i + "-dia", p.dia, { modo: "numeric", ph: "ex.: 5", set: function(v){ p.dia = v; } }));
       c.appendChild(it);
     });
     c.appendChild(el("p", "apres-s", "Se o dia fixo cair no fim de semana, o painel conta que o dinheiro entra na sexta antes."));
   }
   function tela6(c, r){
     titulo(c, "Quer guardar um valor todo mês?", "Ele sai do salário antes de tudo, como se fosse uma conta. O resto é o que você pode gastar.");
-    c.appendChild(campo("Guardar por mês", "aGuardar", r.guardar, { ph: "0,00", set: function(v){ r.guardar = v; } }));
+    c.appendChild(campo("Guardar por mês", "aGuardar", r.guardar, { ph: "0,00", pre: "R$", set: function(v){ r.guardar = v; } }));
   }
   function tela7(c, r){
     titulo(c, "Quanto tem na conta hoje?", "Abra o app do banco e copie o saldo. Pode ser zero ou negativo.");
-    c.appendChild(campo("Saldo de hoje", "aSaldo", r.saldo, { ph: "0,00", set: function(v){ r.saldo = v; } }));
-    c.appendChild(el("p", "apres-s", "Faz extras às vezes? Você lança cada um quando receber, pelo botão +. Eles não entram nas previsões, só somam quando chegam."));
+    c.appendChild(campo("Saldo de hoje", "aSaldo", r.saldo, { ph: "0,00", pre: "R$", set: function(v){ r.saldo = v; } }));
   }
   function tela8(c, r){
-    titulo(c, "Seu mês", null);
+    titulo(c, "Até o próximo salário", null);
     var res = el("div", "cartao resumo-apres"); res.id = "aResumo"; c.appendChild(res);
     var h = hojeISO(), m = paraMotor(r); m.jaPagas = [];
     var tmp = M.concluirApresentacao(M.novoEstado(), m, h), R = M.resumo(tmp, h);
@@ -652,26 +810,60 @@
       var chips = el("div", "chips-sel");
       R.contas.forEach(function(x, i){
         var chave = tmp.contas.indexOf(x.conta) + "@" + x.venc, on = r.jaPagas.indexOf(chave) >= 0;
-        var b = el("button", null, (on ? "✓ " : "") + x.conta.nome + " · " + dataCurta(x.venc)); b.type = "button";
+        var b = el("button", null, x.conta.nome + " · " + dataCurta(x.venc)); b.type = "button";
+        if (on) comIcone(b, "check");
         b.setAttribute("data-japaga", String(i)); b.setAttribute("aria-pressed", String(on));
-        b.onclick = function(){ var k = r.jaPagas.indexOf(chave); if (k >= 0) r.jaPagas.splice(k, 1); else r.jaPagas.push(chave); salvar(); TELAS.apres(); };
+        b.onclick = function(){ var k = r.jaPagas.indexOf(chave); if (k >= 0) r.jaPagas.splice(k, 1); else r.jaPagas.push(chave); salvar(); refazer('[data-japaga="' + i + '"]'); };
         chips.appendChild(b);
       });
       c.appendChild(chips);
     }
+    /* o que ela preencheu, com atalho para mudar cada parte */
+    var rc = el("section", "cartao"); rc.setAttribute("aria-labelledby", "aRecapH");
+    var hh = el("h2", "cab-h", "O que você preencheu"); hh.id = "aRecapH"; rc.appendChild(hh);
+    var ul = el("ul", "recap"); ul.id = "aRecap";
+    function tot(l){ return brl(l.reduce(function(s, x){ return s + M.lerValor(x.valor); }, 0)); }
+    function qt(n, um, varios){ return n + " " + (n === 1 ? um : varios); }
+    var linhas = [
+      [2, "Contas da casa", m.casa.length ? qt(m.casa.length, "conta", "contas") + " · " + tot(m.casa) : "Nenhuma"],
+      [3, "Cartões", m.cartoes.length ? qt(m.cartoes.length, "cartão", "cartões") + " · faturas " + tot(m.cartoes) : "Não usa cartão"],
+      [4, "Parcelas", m.parcelas.length ? qt(m.parcelas.length, "parcela", "parcelas") + " · " + tot(m.parcelas) + " por mês" : "Nenhuma"],
+      [5, "Salário", m.pagamentos.map(function(p){ return brl(M.lerValor(p.valor)) + (p.modo === "util" ? " no " + p.dia + "º dia útil" : " no dia " + p.dia); }).join(" e ")],
+      [6, "Guardar por mês", M.lerValor(m.guardar) > 0 ? brl(M.lerValor(m.guardar)) : "Nada por enquanto"],
+      [7, "Saldo de hoje", brl(M.lerValor(m.saldo))]
+    ];
+    linhas.forEach(function(l){
+      var li = el("li"), esq = el("span");
+      esq.appendChild(el("span", "nome", l[1])); esq.appendChild(el("span", "sublinha", l[2]));
+      var b = el("button", "link", "Mudar"); b.type = "button"; b.id = "aMudar-" + l[0]; b.setAttribute("aria-label", "Mudar " + l[1].toLowerCase());
+      b.onclick = function(){ r.voltar8 = true; if (l[0] === 3) r.semCartao = false; if (l[0] === 4) r.semParcela = false; irTela(l[0]); };
+      li.appendChild(esq); li.appendChild(b); ul.appendChild(li);
+    });
+    rc.appendChild(ul); c.appendChild(rc);
   }
   function resumoApres(){
     var box = $("aResumo"); if (!box) return;
-    var h = hojeISO(), e = M.concluirApresentacao(M.novoEstado(), paraMotor(rasc()), h), R = M.resumo(e, h);
+    var h = hojeISO(), m = paraMotor(rasc()), e = M.concluirApresentacao(M.novoEstado(), m, h), R = M.resumo(e, h);
     box.textContent = "";
-    var falta = R.livre < 0;
-    box.appendChild(el("p", "rotulo", falta ? "Faltam até o salário de " + dataCurta(R.ciclo.proximo) : "Livre para gastar até " + dataCurta(R.ciclo.proximo)));
+    var falta = R.livre < 0, data = dataCurta(R.ciclo.proximo);
+    box.appendChild(el("p", "rotulo", (falta ? "Vai faltar até " : "Livre para gastar até ") + data));
     box.appendChild(el("p", "valor-grande" + (falta ? " neg" : ""), brl(Math.abs(R.livre))));
     var abertas = R.contas.filter(function(x){ return x.sit.k !== "paga"; });
     box.appendChild(el("p", "nota", "Contas até lá: " + brl(abertas.reduce(function(s, x){ return s + x.valor; }, 0)) + " · saldo de hoje: " + brl(e.ciclo.saldoInicial)));
     var p = abertas[0];
-    box.appendChild(el("p", "chip " + (falta ? "late" : "ok"), falta ? "Vai faltar até o salário" : "Fecha até o salário"));
-    if (p) box.appendChild(el("p", "nota", "Próxima conta: " + p.conta.nome + ", " + dataCurta(p.venc) + "."));
+    if (!falta){
+      box.appendChild(el("p", "chip ok", "Fecha até o salário"));
+      if (p) box.appendChild(el("p", "nota", "Próxima conta: " + p.conta.nome + ", " + dataCurta(p.venc) + "."));
+      return;
+    }
+    /* deu negativo: calma e um caminho */
+    var pl = el("div", "plano"); pl.id = "aPlano";
+    pl.appendChild(el("h2", null, "Isso acontece. Dá para se organizar:"));
+    var ol = el("ol");
+    if (abertas.length) ol.appendChild(el("li", null, "Pague primeiro o que vence antes: " + abertas.slice(0, 3).map(function(x){ return x.conta.nome + " (" + dataCurta(x.venc) + ")"; }).join(", ") + "."));
+    ol.appendChild(el("li", null, "Quando entrar um dinheiro extra, lance pelo botão Lançar. O painel soma na hora e mostra quanto ainda falta."));
+    ol.appendChild(el("li", null, M.lerValor(m.guardar) > 0 ? "Se precisar, guarde menos este mês: hoje está em " + brl(M.lerValor(m.guardar)) + "." : "Quando o salário cair, a conta recomeça e o painel mostra o mês novo."));
+    pl.appendChild(ol); box.appendChild(pl);
   }
 
   /* ---------- virada de ciclo (salário caiu) ---------- */
@@ -681,15 +873,29 @@
     var box = $("virada"), v = M.virar(S, h), rs = v.resumos;
     box.textContent = "";
     var cab = el("header", "virada-cab");
-    cab.appendChild(el("h1", "apres-h", "Salário caiu!"));
+    cab.appendChild(el("h1", "apres-h grande", "Salário caiu!"));
     cab.appendChild(el("p", "apres-s", "Começa um ciclo novo hoje, " + dataCurta(v.estado.ciclo.inicio) + "."));
+    var ad = el("button", "link", "O salário ainda não caiu"); ad.type = "button"; ad.id = "vAdiar";
+    ad.onclick = function(){ S.viradaAdiada = hojeISO(); salvar(); render(); toast("Tudo bem. Pergunto de novo amanhã."); };
+    cab.appendChild(ad);
     box.appendChild(cab);
     var res = el("div", "virada-res"); res.id = "vResumo"; box.appendChild(res);
-    function bloco(titulo, sobra, gasto, extras, cat){
+
+    /* o que ela guardou vem primeiro: é a conquista do ciclo */
+    var guardado = rs.reduce(function(s, r){ return s + (r.guardado || 0); }, 0);
+    if (guardado > 0){
+      var gc = el("section", "cartao guardado"); gc.id = "vGuardado";
+      gc.appendChild(el("p", "rotulo", rs.length > 1 ? "Você guardou nestes " + rs.length + " ciclos" : "Você guardou neste ciclo"));
+      gc.appendChild(el("p", "valor-grande medio", brl(guardado)));
+      gc.appendChild(el("p", "nota", "Separado antes de tudo, como você combinou. Continue assim."));
+      res.appendChild(gc);
+    }
+    function bloco(titulo, sobra, gasto, extras, cat, varios){
       var c = el("section", "cartao ciclo-bloco");
       c.appendChild(el("p", "rotulo", titulo));
-      c.appendChild(el("p", "valor-grande medio" + (sobra < 0 ? " neg" : ""), (sobra < 0 ? "Faltou " : "Sobrou ") + brl(Math.abs(sobra))));
-      c.appendChild(el("p", "nota", "Dia a dia: " + brl(gasto) + (extras ? " · extras: +" + brl(extras) : "")));
+      c.appendChild(el("p", "valor-grande medio" + (sobra < 0 ? " neg" : ""), (varios ? "No fim, " + (sobra < 0 ? "faltou " : "sobrou ") : sobra < 0 ? "Faltou " : "Sobrou ") + brl(Math.abs(sobra))));
+      if (sobra < 0) c.appendChild(el("p", "nota", "Faltar às vezes acontece. O ciclo novo começa já contando com isso."));
+      c.appendChild(el("p", "nota", (varios ? "Gastos do dia a dia somados: " : "Gastos do dia a dia: ") + brl(gasto) + (extras ? " · extras: +" + brl(extras) : "")));
       var ul = el("ul", "lista cats-res");
       NOMES_CAT.forEach(function(k){ if (!cat[k[0]]) return; var li = el("li"); li.setAttribute("data-vcat", k[0]);
         li.appendChild(el("span", "nome", k[1])); li.appendChild(el("span", "val", brl(cat[k[0]]))); ul.appendChild(li); });
@@ -699,8 +905,23 @@
     if (rs.length > 2){
       var tot = { mercado: 0, transporte: 0, casa: 0, outros: 0 }, g = 0, x = 0;
       rs.forEach(function(r){ g += r.gasto; x += r.extras; for (var k in tot) tot[k] += r.porCategoria[k]; });
-      bloco("Últimos " + rs.length + " ciclos (" + dataCurta(rs[0].inicio) + " a " + dataCurta(rs[rs.length - 1].fim) + ")", rs[rs.length - 1].sobra, g, x, tot);
-    } else rs.forEach(function(r){ bloco("Ciclo de " + dataCurta(r.inicio) + " a " + dataCurta(r.fim), r.sobra, r.gasto, r.extras, r.porCategoria); });
+      /* a sobra de cada ciclo passa para o seguinte: a do último já é o resultado de todos */
+      bloco("Últimos " + rs.length + " ciclos (" + dataCurta(rs[0].inicio) + " a " + dataCurta(rs[rs.length - 1].fim) + ")", rs[rs.length - 1].sobra, g, x, tot, true);
+    } else rs.forEach(function(r){ bloco("Ciclo de " + dataCurta(r.inicio) + " a " + dataCurta(r.fim), r.sobra, r.gasto, r.extras, r.porCategoria, false); });
+
+    /* contas que não foram pagas e passam para o ciclo novo */
+    var passam = (v.estado.pendentes || []).filter(function(p){ return !p.paga; });
+    if (passam.length){
+      var pc = el("section", "cartao"); pc.id = "vPassam";
+      pc.appendChild(el("h2", "cab-h", "Passam para este ciclo"));
+      var pu = el("ul", "lista");
+      passam.forEach(function(p){ var li = el("li"), esq = el("span");
+        esq.appendChild(el("span", "nome", p.nome)); esq.appendChild(el("span", "sublinha", "Venceu " + dataCurta(p.venc) + " e não foi marcada como paga"));
+        li.appendChild(esq); li.appendChild(el("span", "val", brl(M.lerValor(p.valor), true))); pu.appendChild(li); });
+      pc.appendChild(pu);
+      pc.appendChild(el("p", "nota", "Elas aparecem em Contas. Se já pagou, é só marcar lá."));
+      box.appendChild(pc);
+    }
 
     var cartoes = M.cartoesParaFatura(S, h);
     if (cartoes.length){
@@ -708,10 +929,13 @@
       cf.appendChild(el("h2", "cab-h", cartoes.length === 1 ? "A fatura do " + cartoes[0].nome + " fechou. Qual o valor?" : "As faturas fecharam. Quais os valores?"));
       cartoes.forEach(function(c){
         var l = el("label", "campo"); l.appendChild(document.createTextNode(c.nome + " · vence dia " + c.dia));
-        var i = el("input"); i.setAttribute("inputmode", "decimal"); i.setAttribute("data-fatura", c.id); i.autocomplete = "off";
-        i.value = faturasDigitadas[c.id] != null ? faturasDigitadas[c.id] : String(c.valor).replace(".", ",");
-        i.addEventListener("input", function(){ faturasDigitadas[c.id] = i.value; });
-        l.appendChild(i); cf.appendChild(l);
+        var w = el("span", "com-pre"), pre = el("span", null, "R$"); pre.setAttribute("aria-hidden", "true");
+        var i = el("input"); i.setAttribute("inputmode", "decimal"); i.setAttribute("data-fatura", c.id); i.autocomplete = "off"; i.placeholder = "0,00";
+        i.id = "fatura-" + c.id;
+        i.value = faturasDigitadas[c.id] != null ? faturasDigitadas[c.id] : "";
+        i.addEventListener("input", function(){ faturasDigitadas[c.id] = i.value; i.removeAttribute("aria-invalid"); var er = $("vErroFatura"); if (er) er.remove(); });
+        w.appendChild(pre); w.appendChild(i); l.appendChild(w); cf.appendChild(l);
+        cf.appendChild(el("p", "nota", "Mês passado: " + brl(M.lerValor(c.valor), true) + ". Se não veio fatura, ponha 0."));
       });
       box.appendChild(cf);
     }
@@ -721,34 +945,43 @@
     box.appendChild(cp);
     var go = el("button", "btn bloco", "Começar novo ciclo"); go.type = "button"; go.id = "vComecar";
     go.onclick = function(){
-      var fat = {}; box.querySelectorAll("[data-fatura]").forEach(function(i){ var n = M.lerValor(i.value); if (n > 0) fat[i.getAttribute("data-fatura")] = n; });
-      S = M.virar(S, hojeISO(), fat).estado; faturasDigitadas = {}; salvar(); pagina = "inicio"; ir("inicio"); toast("Ciclo novo começou");
+      var fat = {}, vazia = null;
+      box.querySelectorAll("[data-fatura]").forEach(function(i){
+        if (!M.temNumero(i.value)){ if (!vazia) vazia = i; return; }
+        fat[i.getAttribute("data-fatura")] = Math.max(0, M.lerValor(i.value));
+      });
+      if (vazia){
+        var velho = $("vErroFatura"); if (velho) velho.remove();
+        var nome = (cartoes.filter(function(c){ return c.id === vazia.getAttribute("data-fatura"); })[0] || {}).nome || "cartão";
+        var er = el("p", "campo-erro", "Falta a fatura do " + nome + ". Se não veio, ponha 0."); er.id = "vErroFatura"; er.setAttribute("role", "alert");
+        vazia.closest("label").insertAdjacentElement("afterend", er);
+        vazia.setAttribute("aria-invalid", "true"); vazia.setAttribute("aria-describedby", "vErroFatura");
+        try { vazia.focus(); } catch (e) {}
+        return;
+      }
+      S = M.virar(S, hojeISO(), fat).estado; S.viradaAdiada = null; faturasDigitadas = {}; salvar(); pagina = "inicio"; ir("inicio"); toast("Ciclo novo começou");
     };
     var pe = el("div", "apres-pe"); pe.appendChild(go); box.appendChild(pe);
   };
 
   /* ---------- ajustes ---------- */
   function linhaAjuste(rotulo, valor){ var li = el("li"); li.appendChild(el("span", "nome", rotulo)); li.appendChild(el("span", "val", valor)); return li; }
-  function campoBotao(rotulo, idIn, valor, idBt, txtBt){
-    var w = el("div", "campo-botao");
-    var l = el("label", "campo"); l.appendChild(document.createTextNode(rotulo));
-    var i = el("input"); i.id = idIn; i.setAttribute("inputmode", "decimal"); i.autocomplete = "off"; i.value = valor; i.placeholder = "0,00"; l.appendChild(i);
-    var b = el("button", "btn sec", txtBt); b.type = "button"; b.id = idBt;
-    w.appendChild(l); w.appendChild(b); return w;
-  }
   function textoPag(p){ return brl(p.valor) + " · " + (p.modo === "util" ? p.dia + "º dia útil" : "dia " + p.dia); }
   TELAS.ajustes = function(R, h){
     var pg = $("pg-ajustes"); pg.textContent = "";
     var c1 = el("section", "cartao"); c1.appendChild(el("h2", "cab-h", "Salário e guardar"));
     var ul = el("ul", "lista"); S.pagamentos.forEach(function(p, i){ ul.appendChild(linhaAjuste(S.pagamentos.length > 1 ? (i + 1) + "º pagamento" : "Salário", textoPag(p))); });
+    ul.appendChild(linhaAjuste("Guardar por mês", S.guardar ? brl(S.guardar, true) : "Nada"));
     c1.appendChild(ul);
-    var be = el("button", "btn sec pequeno", "Editar salário"); be.type = "button"; be.id = "salarioEditar"; c1.appendChild(be);
-    c1.appendChild(campoBotao("Guardar por mês", "guardarValor", S.guardar ? String(S.guardar).replace(".", ",") : "", "guardarSalvar", "Salvar"));
+    var ac1 = el("div", "dois");
+    var be = el("button", "btn sec", "Mudar salário"); be.type = "button"; be.id = "salarioEditar";
+    var bg = el("button", "btn sec", "Mudar quanto guardo"); bg.type = "button"; bg.id = "guardarMudar";
+    ac1.appendChild(be); ac1.appendChild(bg); c1.appendChild(ac1);
     pg.appendChild(c1);
 
     var c2 = el("section", "cartao"); c2.appendChild(el("h2", "cab-h", "O saldo do banco não bate?"));
-    c2.appendChild(el("p", "nota", "Pelo que foi lançado, o painel acha que você tem " + brl(R.saldoEstimado) + " na conta. Digite o saldo real e ele corrige o livre para gastar."));
-    c2.appendChild(campoBotao("Saldo real hoje", "saldoReal", "", "saldoAjustar", "Ajustar"));
+    c2.appendChild(el("p", "nota", "Pelo que foi lançado, o painel acha que você tem " + brl(R.saldoEstimado, true) + " na conta. Digite o saldo real e ele corrige o livre para gastar."));
+    var bs = el("button", "btn sec", "Ajustar saldo"); bs.type = "button"; bs.id = "saldoMudar"; c2.appendChild(bs);
     pg.appendChild(c2);
 
     var c3 = el("section", "cartao"); c3.appendChild(el("h2", "cab-h", "Cópia de segurança"));
@@ -756,20 +989,20 @@
       (S.ultimaCopia ? " Última cópia: " + dataCurta(S.ultimaCopia) + "." : " Você ainda não fez nenhuma.")));
     var ac = el("div", "dois");
     var bf = el("button", "btn", "Fazer cópia"); bf.type = "button"; bf.id = "fazerCopia";
-    var br = el("button", "btn sec", "Restaurar"); br.type = "button"; br.id = "restaurarBtn";
+    var br = el("button", "btn sec", "Restaurar uma cópia"); br.type = "button"; br.id = "restaurarBtn";
     ac.appendChild(bf); ac.appendChild(br); c3.appendChild(ac); pg.appendChild(c3);
 
     var c4 = el("section", "cartao"); c4.appendChild(el("h2", "cab-h", "Começar do zero"));
-    c4.appendChild(el("p", "nota", "Apaga tudo e abre a apresentação de novo. Faça uma cópia antes."));
-    var rf = el("button", "btn perigo", "Refazer apresentação"); rf.type = "button"; rf.id = "refazer"; c4.appendChild(rf); pg.appendChild(c4);
+    c4.appendChild(el("p", "nota", "Apaga tudo deste aparelho e abre a apresentação de novo. Antes, dá para fazer uma cópia."));
+    var rf = el("button", "btn perigo", "Começar do zero"); rf.type = "button"; rf.id = "refazer"; c4.appendChild(rf); pg.appendChild(c4);
 
     var sb = el("p", "nota centro sobre"); sb.id = "sobre";
     sb.textContent = "Painel Casa · versão " + (window.PAINEL_VERSAO || "dev") + " · Seus dados ficam só neste aparelho.";
     pg.appendChild(sb);
   };
-  function fazerCopia(){
+  function fazerCopia(depois){
     var h = hojeISO(), nome = "painel-casa-" + h + ".json", txt = JSON.stringify(S, null, 1);
-    function feito(){ S.ultimaCopia = h; salvar(); render(); toast("Cópia pronta: " + nome); }
+    function feito(){ S.ultimaCopia = h; salvar(); render(); toast("Cópia pronta: " + nome); if (typeof depois === "function") depois(); }
     var arq = null;
     try { arq = new File([txt], nome, { type: "application/json" }); } catch (e) {}
     if (arq && navigator.canShare && navigator.share && navigator.canShare({ files: [arq] })){
@@ -788,50 +1021,69 @@
       var o = null; try { o = JSON.parse(rd.result); } catch (e) {}
       var v = M.validarCopia(o);
       if (!v.ok){ toast(v.erro); return; }
-      S = v.estado; salvar(); pagina = "inicio"; ir("inicio"); toast("Cópia restaurada");
+      function aplicar(){ var antes = M.clone(S); S = v.estado; salvar(); pagina = "inicio"; ir("inicio"); comDesfazer("Cópia restaurada", antes); }
+      /* sem nada preenchido ainda, não há o que perder */
+      if (!(S.apresentacao && S.apresentacao.feita)) return aplicar();
+      var d = o.ultimaCopia || (f.lastModified ? new Date(f.lastModified).toISOString().slice(0, 10) : null);
+      perguntar({ titulo: "Restaurar esta cópia?", texto: (d ? "Cópia de " + dataCurta(d) + ". " : "") + "Ela substitui tudo o que está neste aparelho agora. Se mudar de ideia, dá para desfazer logo depois.",
+        opcoes: [{ rotulo: "Restaurar cópia", id: "pRestaurar", fn: aplicar }] });
     };
     rd.readAsText(f);
     ev.target.value = "";
   }
   function abrirSalario(){
-    var box = $("salCampos"); box.textContent = "";
+    var box = $("salCampos"); box.textContent = ""; $("salErro").hidden = true;
     var tmp = S.pagamentos.map(function(p){ return { valor: String(p.valor).replace(".", ","), modo: p.modo, dia: String(p.dia) }; });
     tmp.forEach(function(p, i){
       var it = el("div", "item on");
       if (tmp.length > 1) it.appendChild(el("p", "item-num", (i + 1) + "º pagamento"));
-      it.appendChild(campo("Valor que cai", "sal-" + i + "-valor", p.valor, { ph: "0,00", set: function(v){ p.valor = v; } }));
-      var s2 = el("div", "seg");
+      it.appendChild(campo("Valor que cai", "sal-" + i + "-valor", p.valor, { ph: "0,00", pre: "R$", set: function(v){ p.valor = v; } }));
+      var s2 = el("div", "seg"); s2.setAttribute("role", "group"); s2.setAttribute("aria-label", "Como o dia é contado");
       [["util", "Dia útil"], ["fixo", "Dia fixo"]].forEach(function(m){
         var b = el("button", null, m[1]); b.type = "button"; b.setAttribute("aria-pressed", String(p.modo === m[0]));
         b.onclick = function(){ p.modo = m[0]; s2.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); }); };
         s2.appendChild(b);
       });
       it.appendChild(s2);
-      it.appendChild(campo("Dia", "sal-" + i + "-dia", p.dia, { modo: "numeric", set: function(v){ p.dia = v; } }));
+      it.appendChild(campo("Dia", "sal-" + i + "-dia", p.dia, { modo: "numeric", ph: "ex.: 5", set: function(v){ p.dia = v; } }));
       box.appendChild(it);
     });
     $("salSalvar").onclick = function(){
-      if (!tmp.every(function(p){ return M.lerValor(p.valor) > 0 && diaOk(p.dia); })){ toast("Preencha valor e dia"); return; }
+      box.querySelectorAll("[aria-invalid]").forEach(function(x){ x.removeAttribute("aria-invalid"); });
+      var ruim = null;
+      tmp.forEach(function(p, i){ if (ruim) return;
+        if (!(M.lerValor(p.valor) > 0)) ruim = ["sal-" + i + "-valor", "Falta o valor que cai" + (tmp.length > 1 ? " no " + (i + 1) + "º pagamento." : ".")];
+        else if (!diaOk(p.dia)) ruim = ["sal-" + i + "-dia", "Falta o dia (de 1 a 31)" + (tmp.length > 1 ? " do " + (i + 1) + "º pagamento." : ".")]; });
+      if (ruim){ var er = $("salErro"), c = $(ruim[0]); er.textContent = ruim[1]; er.hidden = false; c.setAttribute("aria-invalid", "true"); c.setAttribute("aria-describedby", "salErro"); try { c.focus(); } catch (e) {} return; }
       M.trocarPagamentos(S, tmp.map(function(p){ return { valor: M.lerValor(p.valor), modo: p.modo, dia: Math.round(M.lerValor(p.dia)) }; }), hojeISO());
-      salvar(); $("folhaSalario").hidden = true; render(); toast("Salário salvo");
+      salvar(); fecharFolha("folhaSalario"); render(); toast("Salário salvo");
     };
-    $("folhaSalario").hidden = false;
+    abrirFolha("folhaSalario");
   }
+  function zerar(){ S = M.novoEstado(); instalarVisto = false; salvar(); render(); }
   function cliqueAjustes(ev){
     var t = ev.target.closest("button"); if (!t) return;
-    var h = hojeISO();
-    if (t.id === "saldoAjustar"){
-      var v = $("saldoReal").value; if (!M.temNumero(v)){ toast("Digite o saldo em números"); return; }
-      var d = M.ajustarSaldo(S, v, h); salvar(); render();
-      toast(d === 0 ? "O saldo já batia" : "Saldo ajustado: " + (d < 0 ? "−" : "+") + brl(Math.abs(d)));
-    } else if (t.id === "guardarSalvar"){ S.guardar = Math.max(0, M.lerValor($("guardarValor").value)); salvar(); render(); toast("Guardar por mês salvo"); }
+    if (t.id === "saldoMudar") pedirValor({ titulo: "Ajustar saldo", texto: "Abra o app do banco e digite o saldo de agora. Pode ser zero ou negativo.",
+      rotulo: "Saldo real hoje", id: "saldoReal", idBotao: "saldoAjustar", botao: "Ajustar saldo",
+      ok: function(v){
+        if (!M.temNumero(v)) return "Digite o saldo em números. Pode ser 0.";
+        var d = M.ajustarSaldo(S, v, hojeISO()); salvar(); render();
+        toast(d === 0 ? "O saldo já batia" : "Saldo ajustado: " + (d < 0 ? "−" : "+") + brl(Math.abs(d), true));
+      } });
+    else if (t.id === "guardarMudar") pedirValor({ titulo: "Guardar por mês", texto: "Esse valor sai do salário antes de tudo. Ponha 0 para não guardar.",
+      rotulo: "Guardar por mês", id: "guardarValor", idBotao: "guardarSalvar", botao: "Salvar", valor: S.guardar ? String(S.guardar).replace(".", ",") : "",
+      ok: function(v){
+        if (!M.temNumero(v)) return "Digite um valor. Pode ser 0.";
+        S.guardar = Math.max(0, M.lerValor(v)); salvar(); render(); toast("Guardar por mês salvo");
+      } });
     else if (t.id === "salarioEditar") abrirSalario();
     else if (t.id === "fazerCopia") fazerCopia();
     else if (t.id === "restaurarBtn") $("restaurarArq").click();
-    else if (t.id === "refazer"){
-      if (!window.confirm("Apagar todos os dados e começar de novo?")) return;
-      S = M.novoEstado(); salvar(); render();
-    }
+    else if (t.id === "refazer") perguntar({ titulo: "Começar do zero?", texto: "Isso apaga as contas, os gastos e o salário deste aparelho, e abre a apresentação de novo.",
+      opcoes: [
+        { rotulo: "Fazer cópia e começar do zero", id: "pCopiaZerar", fn: function(){ fazerCopia(zerar); } },
+        { rotulo: "Começar do zero sem cópia", cls: "perigo", id: "pZerar", fn: zerar }
+      ] });
   }
 
   window.PainelCasa = {

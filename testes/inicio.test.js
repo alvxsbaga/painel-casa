@@ -9,18 +9,20 @@ test("Início no ritmo", async () => {
   assert.match(p.txt("#livreRotulo"), /Livre para gastar até 7\/jan/);
   assert.match(p.txt("#porDia"), /R\$ 21 por dia/);
   assert.match(p.txt("#porDia"), /20 dias/);
-  assert.strictEqual(p.txt("#ritmo"), "No ritmo");
+  assert.strictEqual(p.txt("#ritmo"), "Tudo certo");
   assert.match(p.txt("#gastouDe"), /R\$ 268 de R\$ 680/);
   assert.ok(!visivel(p, "#dica"));
 });
 test("Início acima do ritmo", async () => {
   const p = await abrir({ hoje: H, estado: ex.gastos(ex(), 546) });
-  assert.strictEqual(p.txt("#ritmo"), "Acima do ritmo");
-  assert.match(p.txt("#dica"), /segure em R\$ 7 por dia/);
+  assert.strictEqual(p.txt("#ritmo"), "Gastando rápido");
+  assert.match(p.txt("#dica"), /gastando mais rápido que o normal/);
+  assert.match(p.txt("#porDia"), /R\$ 7 por dia/, "o valor por dia aparece uma vez só, no herói");
+  assert.doesNotMatch(p.txt("#dica"), /por dia/);
 });
 test("Faltando dinheiro", async () => {
   const p = await abrir({ hoje: H, estado: ex.gastos(ex(), 700) });
-  assert.match(p.txt("#livreRotulo"), /Faltam até o salário/);
+  assert.match(p.txt("#livreRotulo"), /Vai faltar até 7\/jan/);
   assert.strictEqual(p.txt("#livreValor"), "R$ 20");
   assert.ok(p.q("#livre").classList.contains("falta"));
 });

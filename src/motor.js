@@ -55,9 +55,12 @@
     var n = parseFloat(s); return isFinite(n) ? n : 0;
   }
   function temNumero(v){ return /\d/.test(String(v == null ? "" : v)); }
-  function brl(n){
-    var r = Math.round(Math.abs(n)), s = String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return (n <= -0.5 ? "−R$ " : "R$ ") + s;
+  /* com centavos=true mostra ",90" quando o valor tem centavos; sem, arredonda para reais */
+  function brl(n, centavos){
+    var c = Math.round(Math.abs(n) * 100), temC = centavos && c % 100 !== 0;
+    var r = temC ? Math.floor(c / 100) : Math.round(Math.abs(n)), s = String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var neg = temC ? n < 0 : n <= -0.5;
+    return (neg ? "−R$ " : "R$ ") + s + (temC ? "," + pad(c % 100) : "");
   }
 
   /* ---------- contas ---------- */
@@ -77,7 +80,7 @@
     var out = [];
     (estado.contas || []).forEach(function(c){
       if (!ativa(c)) return;
-      var vs = vencimentosNoCiclo(c, ciclo);
+      var vs = vencimentosNoCiclo(c, ciclo).filter(function(v){ return !(c.pulos && c.pulos.indexOf(v) >= 0); });
       if (c.rec === "unica") vs = vs.slice(0, 1);
       if (c.rec === "parcelada" && +c.pTotal > 0) vs = vs.slice(0, Math.max(0, +c.pTotal - (+c.pAtual || 1) + 1));
       vs.forEach(function(v, i){ out.push({ conta: c, venc: v, valor: lerValor(c.valor), n: i }); });
@@ -90,7 +93,8 @@
     if (n < 0) return { k: "atrasada", dias: -n, texto: "Atrasada há " + (-n) + (n === -1 ? " dia" : " dias") };
     if (n === 0) return { k: "hoje", dias: 0, texto: "Vence hoje" };
     if (n === 1) return { k: "amanha", dias: 1, texto: "Vence amanhã" };
-    return { k: "futura", dias: n, texto: "Vence dia " + partes(venc).d };
+    var pv = partes(venc), ph = partes(hoje);
+    return { k: "futura", dias: n, texto: pv.m === ph.m && pv.a === ph.a ? "Vence dia " + pv.d : "Vence " + pv.d + "/" + MESES_CURTOS[pv.m - 1] };
   }
 
   /* ---------- dinheiro do ciclo ---------- */
@@ -153,7 +157,7 @@
       fracGasto: fracGasto, fracTempo: fracTempo, ritmo: ritmo, extraParaRitmo: extraParaRitmo,
       contas: lista, pendentes: pendAbertas, atrasadas: atrasadas, totalFixas: totalFixas,
       pctSalario: totalSal > 0 ? Math.round(totalFixas / totalSal * 100) : 0,
-      terminando: terminando, saldoEstimado: saldoEstimado, lanc: L
+      terminando: terminando, saldoEstimado: saldoEstimado, lanc: L, guardar: guardar
     };
   }
 
@@ -220,7 +224,7 @@
       var ciclo = cicloDoEstado(e), r = resumo(e, ciclo.fim), ja = jaPagaFn(e.ciclo);
       var cat = { mercado: 0, transporte: 0, casa: 0, outros: 0 };
       r.porCategoria.forEach(function(x){ cat[x.cat] = x.valor; });
-      resumos.push({ inicio: ciclo.inicio, fim: ciclo.fim, sobra: r.livre, gasto: r.gasto, extras: r.extras, porCategoria: cat });
+      resumos.push({ inicio: ciclo.inicio, fim: ciclo.fim, sobra: r.livre, gasto: r.gasto, extras: r.extras, porCategoria: cat, guardado: r.guardar });
       var novosPend = (e.pendentes || []).filter(function(p){ return !p.paga; });
       r.contas.forEach(function(x){
         if (x.sit.k !== "paga" && !ja(x)) novosPend.push({ contaId: x.conta.id, nome: x.conta.nome, valor: x.valor, venc: x.venc, paga: null });
@@ -233,7 +237,10 @@
         return true;
       });
       var corte = ciclo.proximo;
-      e.contas.forEach(function(c){ if (c.pagasEm) c.pagasEm = c.pagasEm.filter(function(d){ return d >= corte; }); });
+      e.contas.forEach(function(c){
+        if (c.pagasEm) c.pagasEm = c.pagasEm.filter(function(d){ return d >= corte; });
+        if (c.pulos){ c.pulos = c.pulos.filter(function(d){ return d >= corte; }); if (!c.pulos.length) delete c.pulos; }
+      });
       e.pendentes = novosPend;
       e.ciclo = { inicio: ciclo.proximo, saldoInicial: Math.round(r.saldoEstimado * 100) / 100, incluiSalario: true, jaPagas: [], medirDe: ciclo.proximo };
     }
@@ -338,6 +345,10 @@
     estado.contas = estado.contas.filter(function(c){ return c.id !== id; });
     estado.pendentes = (estado.pendentes || []).filter(function(p){ return p.contaId !== id; });
   }
+  /* "não veio este mês": a conta continua cadastrada, só não conta neste vencimento */
+  function pularVez(estado, contaId, venc){
+    estado.contas.forEach(function(c){ if (c.id === contaId && (c.pulos || []).indexOf(venc) < 0) c.pulos = (c.pulos || []).concat([venc]); });
+  }
   function ajustarSaldo(estado, saldoReal, hoje){
     var dif = Math.round((lerValor(saldoReal) - resumo(estado, hoje).saldoEstimado) * 100) / 100;
     if (Math.abs(dif) < 0.005) return 0;
@@ -365,13 +376,13 @@
     return estado;
   }
   function validarCopia(o){
-    var NAO = { ok: false, erro: "Arquivo não reconhecido." };
+    var NAO = { ok: false, erro: "Esse arquivo não é uma cópia do Painel Casa. Escolha o arquivo que começa com painel-casa-." };
     if (!o || typeof o !== "object") return NAO;
     if (o.app !== "painel-casa"){
       if (o.entradas && o.mov) return { ok: false, erro: "Esta cópia é do Painel Financeiro de vendas, não do Painel Casa." };
       return NAO;
     }
-    if (+o.v > 1) return { ok: false, erro: "Cópia feita numa versão mais nova do app." };
+    if (+o.v > 1) return { ok: false, erro: "Esta cópia veio de uma versão mais nova. Atualize o app (feche e abra de novo) e tente outra vez." };
     if (!Array.isArray(o.contas) || !Array.isArray(o.lanc) || !Array.isArray(o.pagamentos) || !o.apresentacao) return NAO;
     if (o.apresentacao.feita && (!o.pagamentos.length || !o.ciclo || !/^\d{4}-\d{2}-\d{2}$/.test(o.ciclo.inicio || ""))) return NAO;
     var e = Object.assign(novoEstado(), o);
@@ -381,7 +392,7 @@
 
   return {
     novoEstado: novoEstado, lancar: lancar, apagarLanc: apagarLanc, editarLanc: editarLanc, marcarPaga: marcarPaga, desmarcar: desmarcar,
-    salvarConta: salvarConta, apagarConta: apagarConta, trocarPagamentos: trocarPagamentos, ajustarSaldo: ajustarSaldo, concluirApresentacao: concluirApresentacao, validarCopia: validarCopia,
+    salvarConta: salvarConta, apagarConta: apagarConta, pularVez: pularVez, trocarPagamentos: trocarPagamentos, ajustarSaldo: ajustarSaldo, concluirApresentacao: concluirApresentacao, validarCopia: validarCopia,
     precisaVirar: precisaVirar, virar: virar, cartoesParaFatura: cartoesParaFatura, clone: clone,
     MESES: MESES, MESES_CURTOS: MESES_CURTOS, projecao: projecao, NOMES_CATEGORIA: NOMES_CATEGORIA, resumo: resumo, lancDoCiclo: lancDoCiclo,
     lerValor: lerValor, temNumero: temNumero, brl: brl, vencimentosNoCiclo: vencimentosNoCiclo, ativa: ativa, vencimentoNoCiclo: vencimentoNoCiclo, contasDoCiclo: contasDoCiclo, situacao: situacao,

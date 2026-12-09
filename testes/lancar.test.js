@@ -15,11 +15,11 @@ test("prévia, lançar e desfazer", async () => {
   const p = await abrir({ hoje: H, estado: base() });
   await p.clicar("#btnMais");
   await p.digitar("#lValor", "57,90");
-  assert.strictEqual(p.txt("#lPrevia"), "Livre passa para R$ 354");
+  assert.strictEqual(p.txt("#lPrevia"), "Livre passa para R$ 354,10");
   await p.clicar("#lOk");
   assert.ok(!visivel(p, "#folhaLancar"));
   assert.strictEqual(p.txt("#livreValor"), "R$ 354");
-  assert.strictEqual(p.txt("#toastTxt"), "Lançado");
+  assert.strictEqual(p.txt("#toastTxt"), "Gasto lançado");
   assert.strictEqual(p.txt("#toastAcao"), "Desfazer");
   await p.clicar("#toastAcao");
   assert.strictEqual(p.txt("#livreValor"), "R$ 412");
@@ -62,8 +62,8 @@ test("histórico lista do mais novo e apaga", async () => {
   assert.match(linhas[0], /Bico/);
   assert.match(linhas[1], /Mercado/);
   await p.clicar('[data-apagar="n2"]');
-  await p.clicar('[data-apagar="n2"]');
-  assert.strictEqual(p.d.querySelectorAll("#histLista li").length, 1);
+  assert.strictEqual(p.d.querySelectorAll("#histLista li").length, 1, "apaga na hora");
+  assert.strictEqual(p.txt("#toastAcao"), "Desfazer");
   await p.clicar('[data-ir="inicio"]');
   assert.strictEqual(p.txt("#livreValor"), "R$ 412");
 });

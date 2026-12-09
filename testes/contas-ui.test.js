@@ -81,8 +81,10 @@ test("editar e apagar com confirmação", async () => {
   assert.strictEqual(p.salvo().contas.find(c => c.id === "internet").valor, 110);
   await p.clicar('#aPagarLista [data-conta="internet"]');
   await p.clicar("#mApagar");
-  assert.ok(p.salvo().contas.find(c => c.id === "internet"), "primeiro toque só pede confirmação");
-  assert.match(p.txt("#mApagar"), /Toque de novo/);
-  await p.clicar("#mApagar");
+  assert.ok(p.salvo().contas.find(c => c.id === "internet"), "primeiro pergunta");
+  assert.ok(p.q("#pPular") && p.q("#pApagar"));
+  await p.clicar("#pApagar");
   assert.ok(!p.salvo().contas.find(c => c.id === "internet"));
+  await p.clicar("#toastAcao");
+  assert.ok(p.salvo().contas.find(c => c.id === "internet"), "desfazer traz de volta");
 });

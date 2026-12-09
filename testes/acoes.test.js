@@ -91,8 +91,8 @@ test("validar cópia", () => {
   const boa = M.validarCopia(JSON.parse(JSON.stringify(ex())));
   assert.strictEqual(boa.ok, true);
   assert.deepStrictEqual(M.validarCopia({ rev: 3, entradas: [], mov: [], contas: [] }), { ok: false, erro: "Esta cópia é do Painel Financeiro de vendas, não do Painel Casa." });
-  assert.deepStrictEqual(M.validarCopia(null), { ok: false, erro: "Arquivo não reconhecido." });
-  assert.deepStrictEqual(M.validarCopia("texto"), { ok: false, erro: "Arquivo não reconhecido." });
-  assert.deepStrictEqual(M.validarCopia({ app: "painel-casa", v: 99 }), { ok: false, erro: "Cópia feita numa versão mais nova do app." });
-  assert.deepStrictEqual(M.validarCopia({ app: "painel-casa", v: 1 }), { ok: false, erro: "Arquivo não reconhecido." }, "sem contas/ciclo");
+  assert.deepStrictEqual(M.validarCopia(null), { ok: false, erro: "Esse arquivo não é uma cópia do Painel Casa. Escolha o arquivo que começa com painel-casa-." });
+  assert.deepStrictEqual(M.validarCopia("texto"), { ok: false, erro: "Esse arquivo não é uma cópia do Painel Casa. Escolha o arquivo que começa com painel-casa-." });
+  assert.deepStrictEqual(M.validarCopia({ app: "painel-casa", v: 99 }), { ok: false, erro: "Esta cópia veio de uma versão mais nova. Atualize o app (feche e abra de novo) e tente outra vez." });
+  assert.deepStrictEqual(M.validarCopia({ app: "painel-casa", v: 1 }), { ok: false, erro: "Esse arquivo não é uma cópia do Painel Casa. Escolha o arquivo que começa com painel-casa-." }, "sem contas/ciclo");
 });

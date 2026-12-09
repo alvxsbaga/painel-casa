@@ -90,9 +90,10 @@ test("editar lançamento não deixa trocar gasto por extra", async () => {
 });
 test("ajustar com texto sem número não cria ajuste", async () => {
   const p = await abrir({ hoje: H, estado: ex() });
-  await p.clicar("#btnAjustes"); await p.digitar("#saldoReal", "abc"); await p.clicar("#saldoAjustar");
+  await p.clicar("#btnAjustes"); await p.clicar("#saldoMudar"); await p.digitar("#saldoReal", "abc"); await p.clicar("#saldoAjustar");
   assert.strictEqual(p.salvo().lanc.length, 0);
-  assert.strictEqual(p.txt("#toastTxt"), "Digite o saldo em números");
+  assert.strictEqual(p.txt("#saldoRealErro"), "Digite o saldo em números. Pode ser 0.");
+  assert.strictEqual(p.q("#saldoReal").getAttribute("aria-invalid"), "true");
 });
 test("dados recusados ficam guardados, não são apagados", async () => {
   const bruto = JSON.stringify({ app: "painel-casa", v: 2, contas: [] });

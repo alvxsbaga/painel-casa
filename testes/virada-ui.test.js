@@ -10,7 +10,8 @@ test("no dia do salário mostra a virada", async () => {
   assert.match(p.txt("#vResumo"), /Sobrou R\$ 160/);
   assert.match(p.txt('[data-vcat="mercado"]'), /R\$ 380/);
   assert.match(p.txt('[data-vcat="transporte"]'), /R\$ 140/);
-  assert.strictEqual(p.q('[data-fatura="nubank"]').value, "640");
+  assert.strictEqual(p.q('[data-fatura="nubank"]').value, "", "a fatura nova vem em branco");
+  assert.match(p.txt("#virada"), /Mês passado: R\$ 640/);
 });
 test("começar ciclo novo com a fatura nova", async () => {
   const p = await abrir({ hoje: "2027-01-07", estado: dezembro() });

@@ -55,7 +55,7 @@ test("caminho completo monta o painel", async () => {
   const r = M.resumo(e, H);
   assert.strictEqual(r.ritmo, "falta");
   assert.strictEqual(p.txt("#livreValor"), M.brl(Math.abs(r.livre)));
-  assert.match(p.txt("#livreRotulo"), /Faltam/);
+  assert.match(p.txt("#livreRotulo"), /Vai faltar/);
 });
 test("interromper e retomar na mesma tela", async () => {
   const p = await abrir({ hoje: H });
@@ -72,7 +72,7 @@ test("pular cartões não cria cartão", async () => {
   await p.digitar("#cartao-0-nome", "Rascunho");
   await p.clicar("#aPular");
   await p.clicar("#aPular");
-  await p.digitar("#pag-0-valor", "2000"); await p.clicar("#aSeguir");
+  await p.digitar("#pag-0-valor", "2000"); await p.clicar('[data-pag="0"][data-modo="util"]'); await p.digitar("#pag-0-dia", "5"); await p.clicar("#aSeguir");
   await p.clicar("#aPular");
   await p.digitar("#aSaldo", "0"); await p.clicar("#aSeguir");
   await p.clicar("#aAbrir");
@@ -83,6 +83,8 @@ test("duas datas de salário", async () => {
   await p.clicar("#aComecar"); await p.clicar("#aSeguir"); await p.clicar("#aPular"); await p.clicar("#aPular");
   await p.clicar('[data-vezes="2"]');
   await p.digitar("#pag-0-valor", "1400");
+  await p.clicar("#aSeguir"); assert.strictEqual(p.txt("#aErro"), "Escolha se o primeiro pagamento cai em dia útil ou em dia fixo.", "o dia não vem escolhido");
+  await p.clicar('[data-pag="0"][data-modo="util"]'); await p.digitar("#pag-0-dia", "5");
   await p.clicar("#aSeguir"); assert.strictEqual(p.txt("#aErro"), "Falta o valor do segundo pagamento.");
   await p.digitar("#pag-1-valor", "1000");
   await p.clicar('[data-pag="1"][data-modo="fixo"]');

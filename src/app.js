@@ -152,6 +152,31 @@
     itens.forEach(function(x){ L.appendChild(linhaConta(x)); });
     mostrar("fixasVazio", !itens.length);
 
+    /* contas por tipo */
+    var NT = [["casa", "Casa"], ["cartao", "Cartão"], ["parcela", "Parcelas"]], tb = $("tiposBarra"), tl = $("tiposLeg");
+    tb.textContent = ""; tl.textContent = "";
+    var totTipos = NT.reduce(function(s, t){ return s + R.porTipo[t[0]]; }, 0);
+    $("tipos").hidden = !(totTipos > 0);
+    $("tiposTotal").textContent = brl(totTipos);
+    NT.forEach(function(t){
+      var v = R.porTipo[t[0]]; if (!(v > 0)) return;
+      var i = el("i", "t-" + t[0]); i.style.flex = String(v); tb.appendChild(i);
+      var li = el("li"), pt = el("span", "ponto t-" + t[0]); pt.setAttribute("aria-hidden", "true");
+      li.appendChild(pt); li.appendChild(el("span", "nome", t[1] + " ")); li.appendChild(el("b", null, brl(v))); tl.appendChild(li);
+    });
+
+    /* gastos do ciclo por categoria */
+    var cl = $("catsLista"); cl.textContent = "";
+    var maiorCat = R.porCategoria.length ? R.porCategoria[0].valor : 1;
+    $("cats").hidden = !R.porCategoria.length;
+    $("catsTotal").textContent = brl(R.porCategoria.reduce(function(s, x){ return s + x.valor; }, 0));
+    R.porCategoria.forEach(function(x){
+      var li = el("li"), topo = el("div", "cat-topo");
+      topo.appendChild(el("span", "nome", M.NOMES_CATEGORIA[x.cat])); topo.appendChild(el("b", null, brl(x.valor)));
+      var tr = el("span", "cat-trilho"), i = el("i"); i.style.width = Math.round(x.valor / maiorCat * 100) + "%"; tr.appendChild(i);
+      li.appendChild(topo); li.appendChild(tr); cl.appendChild(li);
+    });
+
     /* parcela terminando */
     var t = R.terminando[0], tm = $("terminando");
     tm.hidden = !t;
@@ -165,11 +190,17 @@
     else if (sit.k === "hoje" || sit.k === "amanha") c.className = "chip warn";
     return c;
   }
+  /* tipo da conta para a cor (pendente procura a conta original; sem tipo vale casa) */
+  function tipoDe(c){
+    if (c.pendente){ c = (S.contas || []).filter(function(k){ return k.id === c.id; })[0] || {}; }
+    return c.tipo === "cartao" || c.tipo === "parcela" ? c.tipo : "casa";
+  }
   function linhaConta(x){
     var li = el("li", x.sit.k === "paga" ? "paga" : x.sit.k === "atrasada" ? "atrasada" : "");
     var b = el("button", "linha"); b.type = "button";
     b.setAttribute("data-conta", x.conta.id); b.setAttribute("data-venc", x.venc); if (x.conta.pendente) b.setAttribute("data-pendente", "1");
-    var esq = el("span"); esq.appendChild(el("span", "nome", x.conta.nome));
+    var esq = el("span", "esq"), pt = el("span", "ponto t-" + tipoDe(x.conta)); pt.setAttribute("aria-hidden", "true");
+    esq.appendChild(pt); esq.appendChild(el("span", "nome", x.conta.nome));
     var sub = [];
     if (x.conta.rec === "parcelada" && x.conta.pTotal) sub.push("Parcela " + x.conta.pAtual + " de " + x.conta.pTotal);
     if (x.conta.tipo === "cartao") sub.push("Cartão");

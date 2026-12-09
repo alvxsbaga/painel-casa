@@ -82,7 +82,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .barra-leg{display:flex;justify-content:space-between;color:var(--ink2);font-size:.85rem}
 .linha-selo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .dica{margin-top:10px;color:var(--ink2);font-size:.95rem}
-.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:8px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}
 .numeros dt{color:var(--ink2);font-size:.85rem}
 .numeros dd{margin:2px 0 0;font-weight:700;font-size:1.05rem;white-space:nowrap}
 
@@ -404,7 +404,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div id="folhas"></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastAcao" class="link" hidden></button></div>
 
-<script>window.PAINEL_VERSAO = "b51f06fa";</script>
+<script>window.PAINEL_VERSAO = "3deb5a84";</script>
 <script>/* Painel Casa: motor (regras de datas, ciclo e dinheiro). Sem DOM.
    Datas são sempre strings "AAAA-MM-DD". */
 (function (root, M) { if (typeof module === "object" && module.exports) module.exports = M; else root.Motor = M; })(this, (function () {

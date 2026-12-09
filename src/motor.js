@@ -173,24 +173,25 @@
 
   /* ---------- próximos meses ---------- */
   var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  /* salário que cai no mês "AAAA-MM" (um pagamento de fim de semana pode recuar para o mês anterior) */
-  function salarioDoMes(pagamentos, mes){
-    var a = +mes.slice(0, 4), m = +mes.slice(5, 7), prox = somaMeses(a, m, 1), t = 0;
-    pagamentos.forEach(function(p){
-      [dataPagamento(p, a, m), dataPagamento(p, prox.a, prox.m)].forEach(function(d){ if (d.slice(0, 7) === mes) t += lerValor(p.valor); });
-    });
-    return t;
+  /* mês do salário de um ciclo: o mês a que o pagamento pertence, mesmo que tenha recuado por causa do fim de semana */
+  function mesDoCiclo(pagamentos, c){
+    var p = partes(c.inicio), pag = pagamentos[c.indice];
+    for (var k = 0; k <= 1; k++){
+      var mm = somaMeses(p.a, p.m, k);
+      if (dataPagamento(pag, mm.a, mm.m) === c.inicio) return mm.a + "-" + (mm.m < 10 ? "0" : "") + mm.m;
+    }
+    return c.inicio.slice(0, 7);
   }
   /* o que já está para pagar em cada mês de salário, do ciclo atual em diante */
   function projecao(estado, hoje, meses){
     if (!estado.pagamentos || !estado.pagamentos.length) return [];
     var e = clone(estado), R = resumo(estado, hoje), c = cicloDoEstado(e), out = [], guarda = 0;
     while (guarda++ < 40){
-      var mes = c.inicio.slice(0, 7), ult = out[out.length - 1];
+      var mes = mesDoCiclo(e.pagamentos, c), ult = out[out.length - 1];
       if (!ult || ult.mes !== mes){
         if (out.length === meses) break;
         var mm = +mes.slice(5, 7);
-        ult = { mes: mes, rotulo: MESES_CURTOS[mm - 1], nome: MESES[mm - 1], aPagar: 0, salario: salarioDoMes(e.pagamentos, mes), aperta: false };
+        ult = { mes: mes, rotulo: MESES_CURTOS[mm - 1], nome: MESES[mm - 1], aPagar: 0, salario: soma(e.pagamentos, function(x){ return lerValor(x.valor); }), aperta: false };
         out.push(ult);
       }
       var lista = contasDoCiclo(e, c);

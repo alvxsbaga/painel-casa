@@ -52,3 +52,16 @@ test("dois salários, hoje no segundo ciclo do mês", () => {
 test("sem salário, nada", () => {
   assert.deepStrictEqual(M.projecao(ex({ pagamentos: [] }), H, 6), []);
 });
+test("salário dia 1 que recua no fim de semana conta no mês do salário", () => {
+  const e = ex({ pagamentos: [{ valor: 2400, modo: "fixo", dia: 1 }], ciclo: { inicio: "2026-12-01", saldoInicial: 190, incluiSalario: true, jaPagas: [] } });
+  const P = M.projecao(e, H, 6); // 1/mai/2027 é sábado: o salário de maio cai em 30/abr
+  assert.deepStrictEqual(P.map(m => m.rotulo), ["dez","jan","fev","mar","abr","mai"]);
+  assert.deepStrictEqual(P.map(m => m.salario), [2400,2400,2400,2400,2400,2400]);
+  assert.ok(P[4].aPagar < 2400, "abril não pode somar o ciclo de maio");
+});
+test("ciclo que começou no mês anterior por causa do fim de semana é do mês seguinte", () => {
+  const e = ex({ pagamentos: [{ valor: 2400, modo: "fixo", dia: 1 }], ciclo: { inicio: "2026-10-30", saldoInicial: 190, incluiSalario: true, jaPagas: [] } });
+  const P = M.projecao(e, "2026-11-10", 6); // 1/nov/2026 é domingo: salário em 30/out
+  assert.strictEqual(P[0].rotulo, "nov"); assert.strictEqual(P[0].salario, 2400);
+  assert.strictEqual(P[1].rotulo, "dez");
+});

@@ -1,0 +1,6 @@
+{
+  "name": "painel-casa",
+  "private": true,
+  "scripts": { "test": "python build.py && node --test testes/" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

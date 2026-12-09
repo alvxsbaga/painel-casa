@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Painel Casa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<title>Painel Casa</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="avisoSalvar" class="aviso-salvar" role="alert" hidden>Não consegui salvar neste aparelho. Faça uma cópia agora.</div>
+
+<!-- apresentação (tela cheia) -->
+<section id="apres" class="tela-cheia" hidden aria-label="Apresentação"></section>
+
+<!-- virada de ciclo (tela cheia) -->
+<section id="virada" class="tela-cheia" hidden aria-label="Salário caiu"></section>
+
+<div id="app" hidden>
+  <header class="topo">
+    <div><h1 id="titulo">Início</h1><p id="subtitulo" class="sub"></p></div>
+    <button type="button" id="btnAjustes" class="btn-icone" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- INÍCIO -->
+    <section class="pagina" id="pg-inicio">
+      <button type="button" id="faixaAtraso" class="faixa-atraso" hidden></button>
+      <div id="lembreteCopia" class="cartao lembrete" hidden>
+        <p>Faz tempo que você não guarda uma cópia dos seus dados.</p>
+        <button type="button" class="btn sec pequeno" data-acao="copia">Fazer cópia</button>
+      </div>
+
+      <section class="cartao heroi" id="livre" aria-labelledby="livreRotulo">
+        <p class="rotulo" id="livreRotulo"></p>
+        <p class="valor-grande" id="livreValor"></p>
+        <p class="nota" id="porDia"></p>
+        <div class="barra" id="barra" aria-hidden="true"><i id="barraFill"></i><span id="barraMarca"></span></div>
+        <div class="barra-leg"><span id="gastouDe"></span><span id="barraHoje">hoje</span></div>
+        <div class="linha-selo"><span class="chip" id="ritmo"></span><button type="button" class="link" id="verGastos">Ver gastos do ciclo</button></div>
+        <p class="dica" id="dica" hidden></p>
+      </section>
+
+      <section class="cartao" aria-labelledby="fixasH">
+        <div class="cab"><h2 id="fixasH">Contas fixas</h2><p class="cab-dir"><b id="fixasTotal"></b> <span id="fixasPct"></span></p></div>
+        <ul class="lista" id="fixasLista"></ul>
+        <p class="vazio" id="fixasVazio" hidden>Nenhuma conta neste ciclo.</p>
+      </section>
+
+      <p class="cartao fino" id="terminando" hidden></p>
+    </section>
+
+    <!-- CONTAS -->
+    <section class="pagina" id="pg-contas" hidden></section>
+
+    <!-- HISTÓRICO DE LANÇAMENTOS -->
+    <section class="pagina" id="pg-historico" hidden></section>
+
+    <!-- AJUSTES -->
+    <section class="pagina" id="pg-ajustes" hidden></section>
+  </main>
+
+  <nav class="abas" aria-label="Navegação">
+    <button type="button" data-ir="inicio" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span>
+    </button>
+    <button type="button" id="btnMais" class="mais" aria-label="Lançar gasto ou extra">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" data-ir="contas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Contas</span><b class="badge" id="badgeAtraso" hidden></b>
+    </button>
+  </nav>
+</div>
+
+<!-- FOLHA: lançar gasto ou extra -->
+<div class="folha-fundo" id="folhaLancar" hidden>
+  <div class="folha" role="dialog" aria-modal="true" aria-labelledby="lTitulo">
+    <div class="folha-cab"><span class="pegador" aria-hidden="true"></span><h2 id="lTitulo">Lançar</h2><button type="button" class="btn sec pequeno" id="lFechar">Fechar</button></div>
+    <div class="seg" role="group" aria-label="Tipo" id="lTipo">
+      <button type="button" data-tipo="gasto" aria-pressed="true">Gastei</button>
+      <button type="button" data-tipo="extra" aria-pressed="false">Recebi extra</button>
+    </div>
+    <label class="campo-dinheiro"><span class="sr">Valor</span><span class="pre" aria-hidden="true">R$</span><input id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <div class="cats" id="lCats" role="group" aria-label="Categoria">
+      <button type="button" data-cat="mercado" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Mercado</button>
+      <button type="button" data-cat="transporte" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M7 20v-3M17 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>Transporte</button>
+      <button type="button" data-cat="casa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg>Casa</button>
+      <button type="button" data-cat="outros" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg>Outros</button>
+    </div>
+    <label class="campo" id="lDescW" hidden>De onde veio<input id="lDesc" autocomplete="off" placeholder="Ex.: bico de sábado"></label>
+    <p class="previa" id="lPrevia"></p>
+    <button type="button" class="btn bloco" id="lOk" disabled>Lançar</button>
+  </div>
+</div>
+
+<!-- FOLHA: ações de uma conta -->
+<div class="folha-fundo" id="folhaAcao" hidden>
+  <div class="folha" role="dialog" aria-modal="true" aria-labelledby="mTitulo">
+    <div class="folha-cab"><span class="pegador" aria-hidden="true"></span><div><h2 id="mTitulo"></h2><p class="nota" id="mSub"></p></div><button type="button" class="btn sec pequeno" id="mFechar">Fechar</button></div>
+    <button type="button" class="btn ok bloco" id="mPagar"></button>
+    <div class="dois"><button type="button" class="btn sec" id="mEditar">Editar</button><button type="button" class="btn perigo" id="mApagar">Apagar</button></div>
+  </div>
+</div>
+
+<!-- FOLHA: nova conta / editar conta -->
+<div class="folha-fundo" id="folhaConta" hidden>
+  <div class="folha" role="dialog" aria-modal="true" aria-labelledby="cTitulo">
+    <div class="folha-cab"><span class="pegador" aria-hidden="true"></span><h2 id="cTitulo">Nova conta</h2><button type="button" class="btn sec pequeno" id="cFechar">Fechar</button></div>
+    <div class="seg" role="group" aria-label="Tipo de conta">
+      <button type="button" data-ctipo="casa" aria-pressed="true">Conta da casa</button>
+      <button type="button" data-ctipo="cartao" aria-pressed="false">Cartão</button>
+      <button type="button" data-ctipo="parcela" aria-pressed="false">Parcela</button>
+    </div>
+    <label class="campo">Nome<input id="cNome" autocomplete="off" placeholder="Ex.: Luz"></label>
+    <div class="dois">
+      <label class="campo" id="cValorL">Valor por mês<input id="cValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label class="campo">Vence no dia<input id="cDia" inputmode="numeric" autocomplete="off" placeholder="10"></label>
+    </div>
+    <div class="seg" role="group" aria-label="Repete" id="cRecW">
+      <button type="button" data-crec="mensal" aria-pressed="true">Todo mês</button>
+      <button type="button" data-crec="unica" aria-pressed="false">Só uma vez</button>
+    </div>
+    <div class="dois" id="cParcW" hidden>
+      <label class="campo">Parcela atual<input id="cPAtual" inputmode="numeric" autocomplete="off" placeholder="1"></label>
+      <label class="campo">De quantas<input id="cPTotal" inputmode="numeric" autocomplete="off" placeholder="10"></label>
+    </div>
+    <label class="campo" id="cLimW" hidden>Limite do cartão (opcional)<input id="cLimite" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <button type="button" class="btn bloco" id="cSalvar" disabled>Salvar conta</button>
+  </div>
+</div>
+
+<!-- FOLHA: salário -->
+<div class="folha-fundo" id="folhaSalario" hidden>
+  <div class="folha" role="dialog" aria-modal="true" aria-labelledby="salTitulo">
+    <div class="folha-cab"><span class="pegador" aria-hidden="true"></span><h2 id="salTitulo">Salário</h2><button type="button" class="btn sec pequeno" id="salFechar">Fechar</button></div>
+    <div id="salCampos" class="itens"></div>
+    <button type="button" class="btn bloco" id="salSalvar">Salvar salário</button>
+  </div>
+</div>
+
+<input type="file" id="restaurarArq" accept=".json,application/json" hidden>
+<div id="folhas"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastAcao" class="link" hidden></button></div>
+
+<script>window.PAINEL_VERSAO = "__VERSAO__";</script>
+<script>/*MOTOR*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

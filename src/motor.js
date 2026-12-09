@@ -171,6 +171,43 @@
     return function(x){ return l.indexOf(x.conta.id) >= 0 || l.indexOf(x.conta.id + "@" + x.venc) >= 0; };
   }
 
+  /* ---------- próximos meses ---------- */
+  var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  /* salário que cai no mês "AAAA-MM" (um pagamento de fim de semana pode recuar para o mês anterior) */
+  function salarioDoMes(pagamentos, mes){
+    var a = +mes.slice(0, 4), m = +mes.slice(5, 7), prox = somaMeses(a, m, 1), t = 0;
+    pagamentos.forEach(function(p){
+      [dataPagamento(p, a, m), dataPagamento(p, prox.a, prox.m)].forEach(function(d){ if (d.slice(0, 7) === mes) t += lerValor(p.valor); });
+    });
+    return t;
+  }
+  /* o que já está para pagar em cada mês de salário, do ciclo atual em diante */
+  function projecao(estado, hoje, meses){
+    if (!estado.pagamentos || !estado.pagamentos.length) return [];
+    var e = clone(estado), R = resumo(estado, hoje), c = cicloDoEstado(e), out = [], guarda = 0;
+    while (guarda++ < 40){
+      var mes = c.inicio.slice(0, 7), ult = out[out.length - 1];
+      if (!ult || ult.mes !== mes){
+        if (out.length === meses) break;
+        var mm = +mes.slice(5, 7);
+        ult = { mes: mes, rotulo: MESES_CURTOS[mm - 1], nome: MESES[mm - 1], aPagar: 0, salario: salarioDoMes(e.pagamentos, mes), aperta: false };
+        out.push(ult);
+      }
+      var lista = contasDoCiclo(e, c);
+      ult.aPagar += guarda === 1 ? R.emAberto : soma(lista, function(x){ return x.valor; });
+      var ocorreu = {}; lista.forEach(function(x){ ocorreu[x.conta.id] = (ocorreu[x.conta.id] || 0) + 1; });
+      e.contas = e.contas.filter(function(k){
+        if (!ocorreu[k.id]) return true;
+        if (k.rec === "unica") return false;
+        if (k.rec === "parcelada" && +k.pTotal > 0) k.pAtual = (+k.pAtual || 1) + ocorreu[k.id];
+        return true;
+      });
+      c = cicloEm(e.pagamentos, c.proximo);
+    }
+    out.forEach(function(x, i){ x.aperta = i === 0 ? R.livre < 0 : x.aPagar > x.salario; });
+    return out;
+  }
+
   /* ---------- virada de ciclo ---------- */
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
   function precisaVirar(estado, hoje){
@@ -345,7 +382,7 @@
     novoEstado: novoEstado, lancar: lancar, apagarLanc: apagarLanc, editarLanc: editarLanc, marcarPaga: marcarPaga, desmarcar: desmarcar,
     salvarConta: salvarConta, apagarConta: apagarConta, trocarPagamentos: trocarPagamentos, ajustarSaldo: ajustarSaldo, concluirApresentacao: concluirApresentacao, validarCopia: validarCopia,
     precisaVirar: precisaVirar, virar: virar, cartoesParaFatura: cartoesParaFatura, clone: clone,
-    MESES: MESES, NOMES_CATEGORIA: NOMES_CATEGORIA, resumo: resumo, lancDoCiclo: lancDoCiclo,
+    MESES: MESES, MESES_CURTOS: MESES_CURTOS, projecao: projecao, NOMES_CATEGORIA: NOMES_CATEGORIA, resumo: resumo, lancDoCiclo: lancDoCiclo,
     lerValor: lerValor, temNumero: temNumero, brl: brl, vencimentosNoCiclo: vencimentosNoCiclo, ativa: ativa, vencimentoNoCiclo: vencimentoNoCiclo, contasDoCiclo: contasDoCiclo, situacao: situacao,
     somaDias: somaDias, diasEntre: diasEntre, diaSemana: diaSemana, diasNoMes: diasNoMes,
     dataPagamento: dataPagamento, cicloEm: cicloEm, _iso: iso, _partes: partes, _somaMeses: somaMeses

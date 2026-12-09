@@ -82,6 +82,20 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .barra-leg{display:flex;justify-content:space-between;color:var(--ink2);font-size:.85rem}
 .linha-selo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .dica{margin-top:10px;color:var(--ink2);font-size:.95rem}
+.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.numeros dt{color:var(--ink2);font-size:.85rem}
+.numeros dd{margin:2px 0 0;font-weight:700;font-size:1.05rem;white-space:nowrap}
+
+/* a pagar por mês */
+.cab-dir.aviso{color:var(--warn);font-weight:650}
+.meses{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end;margin-top:12px}
+.mes{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.mes-v{font-size:.82rem;font-weight:700;white-space:nowrap}
+.mes i{display:block;width:min(26px,72%);border-radius:5px 5px 0 0;background:var(--barra-mes)}
+.mes.agora i{background:var(--acc)}
+.mes.aperta i{background:var(--warn-fill)}
+.mes.aperta .mes-v{color:var(--warn)}
+.mes-r{font-size:.82rem;color:var(--ink2);padding-top:4px;border-top:1px solid var(--line);align-self:stretch;text-align:center}
 
 /* chips */
 .chip{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:var(--r-pill);font-size:.8rem;font-weight:650;background:var(--fill);color:var(--ink2);white-space:nowrap}
@@ -250,6 +264,16 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
         <div class="barra-leg"><span id="gastouDe"></span><span id="barraHoje">hoje</span></div>
         <div class="linha-selo"><span class="chip" id="ritmo"></span><button type="button" class="link" id="verGastos">Ver gastos do ciclo</button></div>
         <p class="dica" id="dica" hidden></p>
+        <dl class="numeros">
+          <div><dt>Em aberto</dt><dd id="nAberto"></dd></div>
+          <div><dt>Em 7 dias</dt><dd id="n7"></dd></div>
+          <div><dt>Já pago</dt><dd id="nPago"></dd></div>
+        </dl>
+      </section>
+
+      <section class="cartao" id="meses" aria-labelledby="mesesH" hidden>
+        <div class="cab"><h2 id="mesesH">A pagar por mês</h2><p class="cab-dir" id="mesesResumo"></p></div>
+        <div class="meses" id="mesesBarras"></div>
       </section>
 
       <section class="cartao" aria-labelledby="fixasH">
@@ -354,7 +378,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 <div id="folhas"></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastAcao" class="link" hidden></button></div>
 
-<script>window.PAINEL_VERSAO = "d3dbae54";</script>
+<script>window.PAINEL_VERSAO = "116cf54e";</script>
 <script>/* Painel Casa: motor (regras de datas, ciclo e dinheiro). Sem DOM.
    Datas são sempre strings "AAAA-MM-DD". */
 (function (root, M) { if (typeof module === "object" && module.exports) module.exports = M; else root.Motor = M; })(this, (function () {
@@ -761,6 +785,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
   var MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  /* valor curto das barras: "850", "1,9k", "2k" */
+  function abreviar(n){
+    var r = Math.round(n);
+    if (r < 1000) return String(r);
+    return String(Math.round(r / 100) / 10).replace(".", ",") + "k";
+  }
   function dataCurta(iso){ return (+iso.slice(8, 10)) + "/" + MES3[+iso.slice(5, 7) - 1]; }
   function brl(n){ return M.brl(n).replace("R$ ", "R$ "); }
   function dias(n){ return n + (n === 1 ? " dia" : " dias"); }
@@ -864,6 +894,27 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
       dica.textContent = antes.length ? "Ainda vencem antes do salário: " + antes.join(", ") + ". Um extra ajuda a cobrir." : "Um extra ajuda a cobrir até o salário.";
       dica.hidden = false;
     } else dica.hidden = true;
+
+    /* três números */
+    $("nAberto").textContent = brl(R.emAberto); $("n7").textContent = brl(R.em7); $("nPago").textContent = brl(R.jaPago);
+
+    /* a pagar por mês */
+    var P = M.projecao(S, h, 6), mb = $("mesesBarras"); mb.textContent = "";
+    $("meses").hidden = !P.length;
+    var maior = Math.max.apply(null, P.map(function(m){ return m.aPagar; }).concat([1]));
+    P.forEach(function(m, i){
+      var d = el("div", "mes" + (i === 0 ? " agora" : "") + (m.aperta ? " aperta" : ""));
+      d.setAttribute("role", "img");
+      d.setAttribute("aria-label", m.nome.charAt(0).toUpperCase() + m.nome.slice(1) + ": " + brl(m.aPagar) + " a pagar, " +
+        (m.aperta && i > 0 ? "passa do salário em " + brl(m.aPagar - m.salario) : m.aperta ? "passa do que você tem" : "cabe no salário"));
+      d.appendChild(el("span", "mes-v", abreviar(m.aPagar)));
+      var b = el("i"); b.style.height = Math.max(2, m.aPagar / maior * 56).toFixed(1) + "px"; d.appendChild(b);
+      d.appendChild(el("span", "mes-r", m.rotulo));
+      mb.appendChild(d);
+    });
+    var apertam = P.filter(function(m){ return m.aperta; }), mr = $("mesesResumo");
+    mr.textContent = !apertam.length ? "todos os meses fecham" : apertam.length === 1 ? apertam[0].rotulo + " aperta" : apertam.length + " meses apertam";
+    mr.className = "cab-dir" + (apertam.length ? " aviso" : "");
 
     /* contas fixas */
     $("fixasTotal").textContent = brl(R.totalFixas);

@@ -49,6 +49,16 @@
         <div class="barra-leg"><span id="gastouDe"></span><span id="barraHoje">hoje</span></div>
         <div class="linha-selo"><span class="chip" id="ritmo"></span><button type="button" class="link" id="verGastos">Ver gastos do ciclo</button></div>
         <p class="dica" id="dica" hidden></p>
+        <dl class="numeros">
+          <div><dt>Em aberto</dt><dd id="nAberto"></dd></div>
+          <div><dt>Em 7 dias</dt><dd id="n7"></dd></div>
+          <div><dt>Já pago</dt><dd id="nPago"></dd></div>
+        </dl>
+      </section>
+
+      <section class="cartao" id="meses" aria-labelledby="mesesH" hidden>
+        <div class="cab"><h2 id="mesesH">A pagar por mês</h2><p class="cab-dir" id="mesesResumo"></p></div>
+        <div class="meses" id="mesesBarras"></div>
       </section>
 
       <section class="cartao" aria-labelledby="fixasH">

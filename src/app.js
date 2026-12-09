@@ -13,6 +13,12 @@
     var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
   var MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  /* valor curto das barras: "850", "1,9k", "2k" */
+  function abreviar(n){
+    var r = Math.round(n);
+    if (r < 1000) return String(r);
+    return String(Math.round(r / 100) / 10).replace(".", ",") + "k";
+  }
   function dataCurta(iso){ return (+iso.slice(8, 10)) + "/" + MES3[+iso.slice(5, 7) - 1]; }
   function brl(n){ return M.brl(n).replace("R$ ", "R$ "); }
   function dias(n){ return n + (n === 1 ? " dia" : " dias"); }
@@ -116,6 +122,27 @@
       dica.textContent = antes.length ? "Ainda vencem antes do salário: " + antes.join(", ") + ". Um extra ajuda a cobrir." : "Um extra ajuda a cobrir até o salário.";
       dica.hidden = false;
     } else dica.hidden = true;
+
+    /* três números */
+    $("nAberto").textContent = brl(R.emAberto); $("n7").textContent = brl(R.em7); $("nPago").textContent = brl(R.jaPago);
+
+    /* a pagar por mês */
+    var P = M.projecao(S, h, 6), mb = $("mesesBarras"); mb.textContent = "";
+    $("meses").hidden = !P.length;
+    var maior = Math.max.apply(null, P.map(function(m){ return m.aPagar; }).concat([1]));
+    P.forEach(function(m, i){
+      var d = el("div", "mes" + (i === 0 ? " agora" : "") + (m.aperta ? " aperta" : ""));
+      d.setAttribute("role", "img");
+      d.setAttribute("aria-label", m.nome.charAt(0).toUpperCase() + m.nome.slice(1) + ": " + brl(m.aPagar) + " a pagar, " +
+        (m.aperta && i > 0 ? "passa do salário em " + brl(m.aPagar - m.salario) : m.aperta ? "passa do que você tem" : "cabe no salário"));
+      d.appendChild(el("span", "mes-v", abreviar(m.aPagar)));
+      var b = el("i"); b.style.height = Math.max(2, m.aPagar / maior * 56).toFixed(1) + "px"; d.appendChild(b);
+      d.appendChild(el("span", "mes-r", m.rotulo));
+      mb.appendChild(d);
+    });
+    var apertam = P.filter(function(m){ return m.aperta; }), mr = $("mesesResumo");
+    mr.textContent = !apertam.length ? "todos os meses fecham" : apertam.length === 1 ? apertam[0].rotulo + " aperta" : apertam.length + " meses apertam";
+    mr.className = "cab-dir" + (apertam.length ? " aviso" : "");
 
     /* contas fixas */
     $("fixasTotal").textContent = brl(R.totalFixas);

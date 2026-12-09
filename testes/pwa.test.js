@@ -30,3 +30,8 @@ test("registra o SW só em https", async () => {
   assert.strictEqual(registrou, 0);
   assert.deepStrictEqual(p.erros, []);
 });
+test("paleta Rosé e ameixa no arquivo gerado", () => {
+  const html = ler();
+  for (const t of ["--acc:#C2417A", "--t-cartao:#7A4FA0", "--t-parcela:#E9B3CB", "--bg:#FBF5F7"]) assert.ok(html.includes(t), t);
+  assert.match(html, /<meta name="theme-color" content="#FBF5F7" media="\(prefers-color-scheme: light\)">/);
+});

@@ -154,6 +154,10 @@ Os testes atuais (116) e o teste "sem dados do dono" continuam passando.
 ## Fica a cargo do construtor
 
 - Os tons do modo escuro e o tom exato de `--neg` e do contorno da parcela, desde que respeitem os contrastes acima.
-- Tamanhos e espaçamentos dentro do estilo atual. Nenhum texto funcional abaixo de 11 px.
+- Tamanhos e espaçamentos dentro do estilo atual. O PRODUCT.md pede **letra maior**, então nos gráficos:
+  - valores e rótulos de mês com pelo menos 13 px;
+  - legendas com pelo menos 14 px;
+  - nada abaixo de 12 px;
+  - o layout não pode quebrar com o aumento de texto do iPhone.
 - Nomes de classes e ids novos.
 - Animação das barras, só se for curta e respeitar `prefers-reduced-motion`.
